@@ -20,6 +20,7 @@ class DossierJudiciaire extends Model
         'numero_dossier_tribunal',
         'objet_litige',
         'action_service',
+        'observations',
         'id_type_affaire',
         'id_statut_dossier',
         'date_ouverture',
