@@ -415,10 +415,10 @@
                     </dd>
 
                     <dt class="col-6 text-muted">تاريخ الإنشاء</dt>
-                    <dd class="col-6">{{ $partie->created_at->format('d/m/Y') }}</dd>
+                    <dd class="col-6">{{ $partie->created_at?->format('d/m/Y') ?? '—' }}</dd>
 
                     <dt class="col-6 text-muted">آخر تعديل</dt>
-                    <dd class="col-6">{{ $partie->updated_at->format('d/m/Y') }}</dd>
+                    <dd class="col-6">{{ $partie->updated_at?->format('d/m/Y') ?? '—' }}</dd>
 
                 </dl>
 
