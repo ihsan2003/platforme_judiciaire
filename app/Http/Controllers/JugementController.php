@@ -235,6 +235,9 @@ class JugementController extends Controller
                 ->sortByDesc('date_debut')
                 ->first()
                 ?->id;
+
+            // Rôles (مدعي / مدعى عليه) propres à l'instance qui va être jugée
+            $partiesDossier = \App\Models\DossierPartie::pourInstance($partiesDossier, $defaultDossierTribunalId);
         }
 
         return view('jugements.create', compact(

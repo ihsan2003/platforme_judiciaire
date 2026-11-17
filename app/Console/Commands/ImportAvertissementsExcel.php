@@ -121,7 +121,9 @@ class ImportAvertissementsExcel extends Command
         if ($texteHukm) {
             [$dateJ, $noteJ] = $this->dateJugement($texteHukm, $date);
             $noteJ && $messages[] = $noteJ;
-            $definitif = (bool) preg_match('/قطعي|نهائي/u', $texteHukm);
+            // Le jugement n'est jamais marqué « définitif » à l'import ; seul le texte (قطعي/نهائي)
+            // continue de classer l'avertissement.
+            $final = (bool) preg_match('/قطعي|نهائي/u', $texteHukm);
 
             AvertissementJugement::create([
                 'id_avertissement'   => $avertissement->id,
@@ -129,11 +131,11 @@ class ImportAvertissementsExcel extends Command
                 'id_type_jugement'   => $this->typeJugementAuFond(),
                 'date_jugement'      => $dateJ,
                 'contenu_dispositif' => $texteHukm,
-                'est_definitif'      => $definitif,
+                'est_definitif'      => false,
                 'created_by'         => $this->createur->id,
             ]);
 
-            if ($definitif || preg_match('/الحفظ|حفظ/u', $texteHukm)) {
+            if ($final || preg_match('/الحفظ|حفظ/u', $texteHukm)) {
                 $idHifz = StatutAvertissement::idClassement();
                 $idHifz && $avertissement->update(['id_statut_avertissement' => $idHifz]);
             }

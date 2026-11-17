@@ -45,7 +45,9 @@ use RuntimeException;
  *   date_audience_hokm    → audience de type « الحكم » (créée à la date du jugement)
  *   date_prochaine_audience → prochaine audience (une audience planifiée est créée
  *                           si la ligne n'a pas de jugement)
- *   numero_jugement       → non stocké (le numéro figure dans le texte « الحكم »)
+ *   numero_jugement       → jugements.numero_jugement (رقم الحكم)
+ *   parties               → rôle (demandeur / défendeur) enregistré PAR INSTANCE : un
+ *                           dossier dont les rôles s'inversent en appel est donc correct
  *
  * Idempotent : une instance (tribunal + numéro) déjà présente est ignorée, sauf si la
  * ligne apporte un jugement / une audience encore absent(e).
@@ -235,10 +237,6 @@ class ImportDossiersExcel extends Command
         }
         $maj && $dossier->update($maj);
 
-        foreach ([[$demandeur, $typeDemandeur], [$defendeur, $typeDefendeur]] as [$partie, $idType]) {
-            $partie && $this->lierPartie($dossier, $partie, $idType, $dateOuverture);
-        }
-
         // ── Instance tribunal ──────────────────────────────────────
         if (! $instance) {
             $degre = $tribunal->id_degre
@@ -254,6 +252,11 @@ class ImportDossiersExcel extends Command
                 'numero_dossier_tribunal' => $numero,
                 'date_debut'              => $dateOuverture,
             ]);
+        }
+
+        // ── Rôles des parties pour CETTE instance ──────────────────
+        foreach ([[$demandeur, $typeDemandeur], [$defendeur, $typeDefendeur]] as [$partie, $idType]) {
+            $partie && $this->lierPartie($dossier, $instance, $partie, $idType, $dateOuverture);
         }
 
         // ── Jugement + audiences ───────────────────────────────────
@@ -279,14 +282,14 @@ class ImportDossiersExcel extends Command
                 $instance, $juge, $preparatoire ? 'آخر' : 'الحكم', $dateAudience, $dateProchaine
             );
 
-            $definitif = ! $preparatoire && (bool) preg_match('/قطعي|نهائي/u', $texteHukm);
             $jugement = Jugement::create([
                 'id_dossier_tribunal' => $instance->id,
                 'id_juge'             => $juge->id,
                 'id_type_jugement'    => $typeJugement?->id,
+                'numero_jugement'     => $numJugement,
                 'date_jugement'       => $dateJugement,
                 'contenu_dispositif'  => $texteHukm,
-                'est_definitif'       => $definitif,
+                'est_definitif'       => false,
                 'created_by'          => $this->createur->id,
             ]);
             // JugementObserver → recalculerStatut() : « تم الحكم »
@@ -316,11 +319,12 @@ class ImportDossiersExcel extends Command
         return ['importe', implode(' | ', $messages)];
     }
 
-    /** Lie une partie au dossier si elle n'y figure pas déjà avec cette qualité. */
-    private function lierPartie(DossierJudiciaire $dossier, Partie $partie, int $idType, Carbon $date): void
+    /** Lie une partie à l'instance si elle n'y figure pas déjà avec cette qualité. */
+    private function lierPartie(DossierJudiciaire $dossier, DossierTribunal $instance, Partie $partie, int $idType, Carbon $date): void
     {
         $existe = DB::table('dossier_parties')
             ->where('id_dossier', $dossier->id)
+            ->where('id_dossier_tribunal', $instance->id)
             ->where('id_partie', $partie->id)
             ->where('id_type_partie', $idType)
             ->exists();
@@ -330,6 +334,7 @@ class ImportDossiersExcel extends Command
 
         DB::table('dossier_parties')->insert([
             'id_dossier'      => $dossier->id,
+            'id_dossier_tribunal' => $instance->id,
             'id_partie'       => $partie->id,
             'id_type_partie'  => $idType,
             'est_institution' => (bool) $partie->est_entraide,

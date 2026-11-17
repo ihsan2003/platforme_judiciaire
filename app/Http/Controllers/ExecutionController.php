@@ -315,6 +315,8 @@ class ExecutionController extends Controller
         $dossierParties = \App\Models\DossierPartie::with(['partie', 'typePartie', 'affectations.avocat'])
             ->where('id_dossier', $execution->jugement->dossierTribunal->id_dossier)
             ->get();
+        // Rôles de l'instance du jugement (ils peuvent différer entre 1re instance et appel)
+        $dossierParties = \App\Models\DossierPartie::pourInstance($dossierParties, $execution->jugement->id_dossier_tribunal);
 
         $institution = $dossierParties->first(fn($dp) => $dp->partie?->est_entraide);
         $autresParties = $dossierParties->filter(fn($dp) => !$dp->partie?->est_entraide);

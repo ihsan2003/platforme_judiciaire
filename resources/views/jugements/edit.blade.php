@@ -31,6 +31,7 @@
     $partiesDossier = \App\Models\DossierPartie::with(['partie', 'typePartie'])
         ->where('id_dossier', $dt?->id_dossier)
         ->get();
+    $partiesDossier = \App\Models\DossierPartie::pourInstance($partiesDossier, $dt?->id);
 
     $institution   = $partiesDossier->first(fn($dp) => $dp->partie?->est_entraide);
     $autresParties = $partiesDossier->filter(fn($dp) => !$dp->partie?->est_entraide);
@@ -147,6 +148,20 @@
                             @endforeach
                         </select>
                         @error('id_juge')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    {{-- رقم الحكم --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small">رقم الحكم</label>
+                        <input type="text"
+                               name="numero_jugement"
+                               maxlength="50"
+                               class="form-control @error('numero_jugement') is-invalid @enderror"
+                               value="{{ old('numero_jugement', $jugement->numero_jugement) }}"
+                               placeholder="مثال : 1800">
+                        @error('numero_jugement')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                     </div>

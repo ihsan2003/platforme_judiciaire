@@ -498,6 +498,48 @@
             </div>
         @else
 
+        {{-- Les rôles (المدعي / المدعى عليه) se lisent PAR INSTANCE : une partie peut être
+             demanderesse en 1re instance puis défenderesse en appel. --}}
+        @php
+            $ordreRole = fn($dp) => $dp->typePartie?->type_partie === 'المدعي' ? 0 : 1;
+            $groupesParties = collect();
+
+            $generales = $dossierParties->whereNull('id_dossier_tribunal');
+            if ($generales->isNotEmpty()) {
+                $groupesParties->push([
+                    'titre' => 'كل مراحل الملف',
+                    'sous'  => $dossier->dossierTribunaux->count() > 1
+                        ? 'صفة غير مرتبطة بدرجة محددة — يمكن ربطها بدرجة عبر زر التعديل'
+                        : null,
+                    'rows'  => $generales->sortBy($ordreRole)->values(),
+                ]);
+            }
+
+            $instancesTriees = $dossier->dossierTribunaux
+                ->sortBy(fn($dt) => sprintf('%03d-%s', $dt->degre?->ordre ?? 0, $dt->date_debut?->format('Ymd')))
+                ->values();
+            foreach ($instancesTriees as $dt) {
+                $lignes = $dossierParties->where('id_dossier_tribunal', $dt->id);
+                if ($lignes->isNotEmpty()) {
+                    $groupesParties->push([
+                        'titre' => ($dt->degre?->degre_juridiction ?? '—') . ' — ' . ($dt->tribunal?->nom_tribunal ?? '—'),
+                        'sous'  => $dt->numero_dossier_tribunal ? 'ملف عدد ' . $dt->numero_dossier_tribunal : null,
+                        'rows'  => $lignes->sortBy($ordreRole)->values(),
+                    ]);
+                }
+            }
+        @endphp
+
+        @foreach($groupesParties as $groupe)
+        <div class="mb-4">
+            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                <span class="badge bg-dark bg-opacity-10 text-dark px-3 py-2">
+                    <i class="bi bi-bank me-1"></i>{{ $groupe['titre'] }}
+                </span>
+                @if($groupe['sous'])
+                    <span class="text-muted small">{{ $groupe['sous'] }}</span>
+                @endif
+            </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle">
 
@@ -515,7 +557,7 @@
 
                 <tbody>
 
-                    @foreach($dossierParties as $dp)
+                    @foreach($groupe['rows'] as $dp)
                     <tr>
 
                         <td class="text-muted small font-monospace">
@@ -614,6 +656,8 @@
             </table>
             
         </div>
+        </div>
+        @endforeach
 
         @endif
 
@@ -925,7 +969,7 @@
 
                                     <div class="jug-title">
                                         <i class="bi bi-hourglass-split me-1"></i>
-                                        حكم تمهيدي بتاريخ
+                                        حكم تمهيدي{{ $prep->numero_jugement ? ' عدد ' . $prep->numero_jugement : '' }} بتاريخ
                                         {{ $prep->date_jugement?->format('d/m/Y') ?? '—' }}
                                     </div>
 
@@ -1179,7 +1223,7 @@
                     <div class="jug-block-header">
                         <div class="jug-title">
                             <i class="bi bi-hammer me-1"></i>
-                            حكم ختامي بتاريخ {{ $jugement->date_jugement->format('d/m/Y') }}
+                            حكم ختامي{{ $jugement->numero_jugement ? ' عدد ' . $jugement->numero_jugement : '' }} بتاريخ {{ $jugement->date_jugement->format('d/m/Y') }}
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             @if($jugement->est_definitif)
@@ -1418,7 +1462,7 @@
             <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div>
                     <i class="bi bi-hammer me-1 text-primary"></i>
-                    <strong>حكم بتاريخ {{ $jug->date_jugement->format('d/m/Y') }}</strong>
+                    <strong>حكم{{ $jug->numero_jugement ? ' عدد ' . $jug->numero_jugement : '' }} بتاريخ {{ $jug->date_jugement->format('d/m/Y') }}</strong>
                     <span class="text-muted small mr-2">
                         — {{ $dtJ->tribunal->nom_tribunal ?? '—' }}
                         <span class="badge bg-{{ match($dtJ->degre?->ordre??0){1=>'success',2=>'primary',3=>'danger',default=>'secondary'} }} mr-1" style="font-size:.65rem">
@@ -1580,6 +1624,9 @@
                     <tr class="{{ $isValide ? 'table-success' : '' }}">
                         <td class="fw-semibold small">
                             {{ $jFin?->date_jugement?->format('d/m/Y') ?? '—' }}
+                            @if($jFin?->numero_jugement)
+                                <div class="text-muted fw-normal">عدد {{ $jFin->numero_jugement }}</div>
+                            @endif
                             @if($isValide)
                                 <span class="badge bg-success ms-1" style="font-size:.6rem">مرجعية</span>
                             @else
@@ -1661,7 +1708,7 @@
                 <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="small">
                         <i class="bi bi-hammer text-primary me-1"></i>
-                        <strong>حكم بتاريخ {{ $jug->date_jugement->format('d/m/Y') }}</strong>
+                        <strong>حكم{{ $jug->numero_jugement ? ' عدد ' . $jug->numero_jugement : '' }} بتاريخ {{ $jug->date_jugement->format('d/m/Y') }}</strong>
                         <span class="text-muted mr-2">— {{ $jug->dossierTribunal->tribunal->nom_tribunal ?? '—' }}</span>
                         <span class="badge bg-{{ match($jug->dossierTribunal?->degre?->ordre??0){1=>'success',2=>'primary',3=>'danger',default=>'secondary'} }} mr-1" style="font-size:.63rem">
                             {{ $jug->dossierTribunal?->degre?->degre_juridiction ?? '—' }}
@@ -1906,6 +1953,19 @@
                         <label class="form-label fw-semibold small">تاريخ الدخول <span class="text-danger">*</span></label>
                         <input type="date" name="date_entree" class="form-control" value="{{ date('Y-m-d') }}" required>
                     </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">الدرجة / المحكمة</label>
+                        <select name="id_dossier_tribunal" class="form-select">
+                            <option value="">كل مراحل الملف</option>
+                            @foreach($dossier->dossierTribunaux->sortBy(fn($dt) => $dt->degre?->ordre ?? 0) as $dtOpt)
+                                <option value="{{ $dtOpt->id }}">
+                                    {{ $dtOpt->degre?->degre_juridiction ?? '—' }} — {{ $dtOpt->tribunal?->nom_tribunal ?? '—' }}
+                                    @if($dtOpt->numero_dossier_tribunal) ({{ $dtOpt->numero_dossier_tribunal }}) @endif
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">الصفة قد تختلف من درجة إلى أخرى (مثلاً مدعٍ ابتدائياً ومدعى عليه استئنافياً).</div>
+                    </div>
                 </div>
                 </form>
             </div>
@@ -1942,6 +2002,18 @@
                         <select name="id_type_partie" class="form-select" required>
                             @foreach($typesPartie as $tp)
                                 <option value="{{ $tp->id }}" @selected($dp->id_type_partie == $tp->id)>{{ $tp->type_partie }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small">الدرجة / المحكمة</label>
+                        <select name="id_dossier_tribunal" class="form-select">
+                            <option value="">كل مراحل الملف</option>
+                            @foreach($dossier->dossierTribunaux->sortBy(fn($dt) => $dt->degre?->ordre ?? 0) as $dtOpt)
+                                <option value="{{ $dtOpt->id }}" @selected($dp->id_dossier_tribunal == $dtOpt->id)>
+                                    {{ $dtOpt->degre?->degre_juridiction ?? '—' }} — {{ $dtOpt->tribunal?->nom_tribunal ?? '—' }}
+                                    @if($dtOpt->numero_dossier_tribunal) ({{ $dtOpt->numero_dossier_tribunal }}) @endif
+                                </option>
                             @endforeach
                         </select>
                     </div>
@@ -2155,7 +2227,7 @@
                         <option value="">— اختر الحكم —</option>
                         @foreach($instances->flatMap->jugements->filter(fn($j) => !$j->finance) as $jSF)
                             <option value="{{ $jSF->id }}">
-                                حكم بتاريخ {{ $jSF->date_jugement?->format('d/m/Y') }}
+                                حكم{{ $jSF->numero_jugement ? ' عدد ' . $jSF->numero_jugement : '' }} بتاريخ {{ $jSF->date_jugement?->format('d/m/Y') }}
                                 — {{ $jSF->dossierTribunal?->degre?->degre_juridiction ?? '—' }}
                             </option>
                         @endforeach

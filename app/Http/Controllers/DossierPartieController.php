@@ -8,6 +8,7 @@ use App\Models\DossierPartie;
 use App\Models\Partie;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\Rule;
 
 class DossierPartieController extends Controller
 {
@@ -61,6 +62,7 @@ class DossierPartieController extends Controller
             'adresse'            => ['nullable', 'string'],
             'id_avocat'          => ['nullable', 'exists:avocats,id'],
             'id_type_partie'     => ['required', 'exists:type_parties,id'],
+            'id_dossier_tribunal' => ['nullable', Rule::exists('dossier_tribunaux', 'id')->where('id_dossier', $dossier->id)],
             'date_entree'        => ['required', 'date'],
         ]);
 
@@ -96,8 +98,9 @@ class DossierPartieController extends Controller
             }
         }
 
-        // Vérifier que cette partie n'est pas déjà dans le dossier avec ce rôle
+        // Vérifier que cette partie n'est pas déjà dans le dossier (pour cette instance) avec ce rôle
         $existe = DossierPartie::where('id_dossier', $dossier->id)
+            ->where('id_dossier_tribunal', $request->input('id_dossier_tribunal') ?: null)
             ->where('id_partie', $partie->id)
             ->where('id_type_partie', $request->id_type_partie)
             ->exists();
@@ -112,6 +115,7 @@ class DossierPartieController extends Controller
         // La table pivot dossier_parties ne stocke PAS id_avocat (c'est sur la partie)
         $dossierPartie = DossierPartie::create([
             'id_dossier'     => $dossier->id,
+            'id_dossier_tribunal' => $request->input('id_dossier_tribunal') ?: null,
             'id_partie'      => $partie->id,
             'id_type_partie' => $request->id_type_partie,
             'date_entree'    => $request->date_entree,
@@ -146,10 +150,15 @@ class DossierPartieController extends Controller
 
         $request->validate([
             'id_type_partie' => ['required', 'exists:type_parties,id'],
+            'id_dossier_tribunal' => ['nullable', Rule::exists('dossier_tribunaux', 'id')->where('id_dossier', $dossier->id)],
             'date_entree'    => ['required', 'date'],
         ]);
 
-        $partie->update($request->only(['id_type_partie', 'date_entree']));
+        $partie->update([
+            'id_type_partie'      => $request->id_type_partie,
+            'id_dossier_tribunal' => $request->input('id_dossier_tribunal') ?: null,
+            'date_entree'         => $request->date_entree,
+        ]);
 
         return redirect()
             ->route('dossiers.show', $dossier)

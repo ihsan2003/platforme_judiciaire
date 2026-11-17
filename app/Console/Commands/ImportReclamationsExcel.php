@@ -200,7 +200,7 @@ class ImportReclamationsExcel extends Command
                 'id_type_jugement'   => $this->typeJugementAuFond(),
                 'date_jugement'      => $dateJ,
                 'contenu_dispositif' => $texteHukm,
-                'est_definitif'      => (bool) preg_match('/قطعي|نهائي/u', $texteHukm),
+                'est_definitif'      => false,
                 'created_by'         => $this->createur->id,
             ]);
         }

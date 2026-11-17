@@ -17,6 +17,7 @@ class DossierPartie extends Model
     
     protected $fillable = [
         'id_dossier',
+        'id_dossier_tribunal',
         'id_partie',
         'id_type_partie',
         'date_entree'
@@ -29,6 +30,29 @@ class DossierPartie extends Model
     public function dossier()
     {
         return $this->belongsTo(DossierJudiciaire::class, 'id_dossier');
+    }
+
+    /** Instance (tribunal / degré) pour laquelle ce rôle vaut ; null = toutes les instances. */
+    public function dossierTribunal()
+    {
+        return $this->belongsTo(DossierTribunal::class, 'id_dossier_tribunal');
+    }
+
+    /**
+     * Rôles à retenir pour UNE instance : les lignes propres à l'instance, complétées par
+     * les lignes générales (id_dossier_tribunal null) des parties qui n'ont pas de ligne
+     * propre. Une ligne par partie (celle de l'instance l'emporte).
+     *
+     * @param  \Illuminate\Support\Collection<int, DossierPartie>  $lignes
+     */
+    public static function pourInstance($lignes, ?int $idInstance)
+    {
+        return $lignes
+            ->filter(fn ($dp) => $dp->id_dossier_tribunal === null
+                || (int) $dp->id_dossier_tribunal === (int) $idInstance)
+            ->sortBy(fn ($dp) => $dp->id_dossier_tribunal === null ? 1 : 0)
+            ->unique('id_partie')
+            ->values();
     }
 
     public function partie()
@@ -58,6 +82,7 @@ class DossierPartie extends Model
         return LogOptions::defaults()
             ->logOnly([
                 'id_dossier',
+                'id_dossier_tribunal',
                 'id_partie',
                 'id_type_partie',
                 'date_entree',

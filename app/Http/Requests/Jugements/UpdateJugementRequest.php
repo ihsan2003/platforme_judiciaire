@@ -17,6 +17,7 @@ class UpdateJugementRequest extends FormRequest
         return [
             'id_dossier_tribunal' => 'required|exists:dossier_tribunaux,id',
             'id_juge' => 'required|exists:juges,id',
+            'numero_jugement' => 'nullable|string|max:50',
             'date_jugement' => 'required|date|before_or_equal:today',
             'contenu_dispositif' => 'required|string|min:10',
             'est_definitif' => 'boolean',

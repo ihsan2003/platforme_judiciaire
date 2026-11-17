@@ -25,7 +25,7 @@
             <div>
                 <h5 class="fw-bold mb-1">
                     <i class="bi bi-hammer ms-2 text-primary"></i>
-                    {{ $jugement->estPreparatoire() ? 'حكم تمهيدي' : 'حكم' }} بتاريخ {{ $jugement->date_jugement->format('d/m/Y') }}
+                    {{ $jugement->estPreparatoire() ? 'حكم تمهيدي' : 'حكم' }}{{ $jugement->numero_jugement ? ' عدد ' . $jugement->numero_jugement : '' }} بتاريخ {{ $jugement->date_jugement->format('d/m/Y') }}
                     <span class="badge {{ $jugement->estPreparatoire() ? 'bg-warning text-dark' : 'bg-primary' }} fs-6 me-2">
                         {{ $jugement->typeJugement?->type_jugement ?? '—' }}
                     </span>

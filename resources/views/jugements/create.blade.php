@@ -141,6 +141,20 @@
                                 </div>
                             </div>
 
+                            {{-- رقم الحكم --}}
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small text-dark">رقم الحكم</label>
+                                <input type="text"
+                                       name="numero_jugement"
+                                       maxlength="50"
+                                       class="form-control @error('numero_jugement') is-invalid @enderror"
+                                       value="{{ old('numero_jugement') }}"
+                                       placeholder="مثال : 1800">
+                                @error('numero_jugement')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
                             {{-- تاريخ الحكم --}}
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold small text-dark">

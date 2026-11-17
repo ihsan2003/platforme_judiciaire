@@ -297,6 +297,9 @@
 
                     <td class="pe-3 fw-semibold">
                         {{ $jugement->date_jugement->format('d/m/Y') }}
+                        @if($jugement->numero_jugement)
+                            <div class="text-muted small fw-normal">عدد {{ $jugement->numero_jugement }}</div>
+                        @endif
                     </td>
 
                     <td>
