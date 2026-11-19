@@ -8,7 +8,9 @@ use App\Models\TypePartie;
 use App\Models\Avocat;
 use App\Http\Requests\Parties\StorePartieRequest;
 use App\Http\Requests\Parties\UpdatePartieRequest;
+use App\Models\DossierJudiciaire;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class PartieController extends Controller
 {
@@ -94,14 +96,14 @@ class PartieController extends Controller
     // =========================================================
     // SHOW — Détail d'une partie (Route Model Binding)
     // =========================================================
-    public function show(Partie $partie)
+    public function show(Request $request, Partie $partie)
     {
         // Eager loading pour éviter le problème N+1
         $partie->load([
-            'dossiers.typeAffaire',
-            'dossiers.statutDossier',
             'documents',
             'jugements',
+            'dossierParties.typePartie',
+            'dossierParties.dossierTribunal.degre',
             'dossierParties.affectations.avocat',
             'dossierParties.affectations.degre',
             'avertissementsDemandeur.typeAffaire',
@@ -119,10 +121,30 @@ class PartieController extends Controller
             ->groupBy('id_dossier')
             ->map(fn($g) => $g->flatMap->affectations);
 
-        // Avertissements où la partie est demandeur ou défendeur
-        $avertissements = $partie->tousAvertissements();
+        // Rôles de la partie par dossier (ils peuvent changer d'une instance à l'autre)
+        $rolesParDossier = $partie->dossierParties->groupBy('id_dossier');
 
-        return view('parties.show', compact('partie', 'affectationsParDossier', 'avertissements'));
+        // Dossiers liés : une ligne par dossier (et non par rôle), paginés
+        $dossiers = DossierJudiciaire::whereIn('id', $partie->dossierParties->pluck('id_dossier')->unique())
+            ->with(['typeAffaire', 'statutDossier'])
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'dossiers_page')
+            ->withQueryString();
+
+        // Avertissements où la partie est demandeur ou défendeur (collection → pagination manuelle)
+        $tousAvertissements = $partie->tousAvertissements();
+        $pageAv = LengthAwarePaginator::resolveCurrentPage('avertissements_page');
+        $avertissements = (new LengthAwarePaginator(
+            $tousAvertissements->forPage($pageAv, 10)->values(),
+            $tousAvertissements->count(),
+            10,
+            $pageAv,
+            ['path' => $request->url(), 'pageName' => 'avertissements_page']
+        ))->withQueryString();
+
+        return view('parties.show', compact(
+            'partie', 'affectationsParDossier', 'rolesParDossier', 'dossiers', 'avertissements'
+        ));
     }
 
     // =========================================================

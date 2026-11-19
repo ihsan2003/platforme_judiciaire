@@ -147,13 +147,13 @@
                     <i class="bi bi-folder2-open me-2 text-primary"></i>
                     الملفات المرتبطة
                     <span class="badge bg-primary ms-1">
-                        {{ $partie->dossiers->count() }}
+                        {{ $dossiers->total() }}
                     </span>
                 </h6>
 
             </div>
 
-            @if($partie->dossiers->isEmpty())
+            @if($dossiers->isEmpty())
 
                 <div class="card-body text-center py-5 text-muted">
                     <i class="bi bi-folder-x fs-1 d-block mb-2 opacity-25"></i>
@@ -179,16 +179,16 @@
 
                         <tbody>
 
-                        @foreach($partie->dossiers as $dossier)
+                        @foreach($dossiers as $dossier)
 
                             @php
                                 $statut = $dossier->statutDossier?->statut_dossier ?? '—';
 
                                 $sc = $dossier->statutDossier?->couleur_bootstrap ?? 'primary';
 
-                                $role = $dossier->pivot->id_type_partie
-                                    ? optional(\App\Models\TypePartie::find($dossier->pivot->id_type_partie))->type_partie
-                                    : '—';
+                                // Rôle(s) de la partie : un par instance si les rôles diffèrent
+                                $lignesRole = ($rolesParDossier[$dossier->id] ?? collect());
+                                $rolesDistincts = $lignesRole->map(fn($dp) => $dp->typePartie?->type_partie)->filter()->unique();
                             @endphp
 
                             <tr>
@@ -205,9 +205,20 @@
                                 </td>
 
                                 <td>
-                                    <span class="badge bg-primary bg-opacity-10 text-primary">
-                                        {{ $role }}
-                                    </span>
+                                    @forelse($lignesRole->sortBy(fn($dp) => $dp->dossierTribunal?->degre?->ordre ?? 0) as $dpRole)
+                                        <div>
+                                            <span class="badge bg-primary bg-opacity-10 text-primary">
+                                                {{ $dpRole->typePartie?->type_partie ?? '—' }}
+                                            </span>
+                                            @if($rolesDistincts->count() > 1 && $dpRole->dossierTribunal)
+                                                <span class="text-muted small">
+                                                    {{ $dpRole->dossierTribunal->degre?->degre_juridiction }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @empty
+                                        <span class="text-muted">—</span>
+                                    @endforelse
                                 </td>
 
                                 <td class="small">
@@ -248,6 +259,12 @@
 
                 </div>
 
+                @if($dossiers->hasPages())
+                    <div class="card-footer bg-white d-flex justify-content-center">
+                        {{ $dossiers->links() }}
+                    </div>
+                @endif
+
             @endif
 
         </div>
@@ -261,7 +278,7 @@
                     <i class="bi bi-exclamation-triangle me-2 text-warning"></i>
                     الإنذارات المرتبطة
                     <span class="badge bg-warning text-dark ms-1">
-                        {{ $avertissements->count() }}
+                        {{ $avertissements->total() }}
                     </span>
                 </h6>
 
@@ -362,6 +379,12 @@
 
                 </div>
 
+                @if($avertissements->hasPages())
+                    <div class="card-footer bg-white d-flex justify-content-center">
+                        {{ $avertissements->links() }}
+                    </div>
+                @endif
+
             @endif
 
         </div>
@@ -403,14 +426,14 @@
                     <dt class="col-6 text-muted">الملفات</dt>
                     <dd class="col-6">
                         <span class="badge bg-info bg-opacity-15 text-white border border-info border-opacity-25">
-                            {{ $partie->dossiers->count() }}
+                            {{ $dossiers->total() }}
                         </span>
                     </dd>
 
                     <dt class="col-6 text-muted">الإنذارات</dt>
                     <dd class="col-6">
                         <span class="badge bg-warning bg-opacity-25 text-dark border border-warning border-opacity-50">
-                            {{ $avertissements->count() }}
+                            {{ $avertissements->total() }}
                         </span>
                     </dd>
 
