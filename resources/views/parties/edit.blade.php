@@ -225,10 +225,10 @@
                     </dd>
 
                     <dt class="col-6 text-muted fw-normal">تاريخ الإنشاء</dt>
-                    <dd class="col-6">{{ $partie->created_at->format('d/m/Y') }}</dd>
+                    <dd class="col-6">{{ $partie->created_at?->format('d/m/Y') ?? '—' }}</dd>
 
                     <dt class="col-6 text-muted fw-normal">آخر تعديل</dt>
-                    <dd class="col-6">{{ $partie->updated_at->format('d/m/Y') }}</dd>
+                    <dd class="col-6">{{ $partie->updated_at?->format('d/m/Y') ?? '—' }}</dd>
 
                     <dt class="col-6 text-muted fw-normal">الملفات</dt>
                     <dd class="col-6">
