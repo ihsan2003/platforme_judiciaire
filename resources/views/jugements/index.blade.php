@@ -258,6 +258,9 @@
                     <x-sortable-th column="date" class="text-muted small fw-semibold ps-3">
                      التاريخ
                     </x-sortable-th>
+                    <x-sortable-th column="numero">
+                        حكم عدد
+                    </x-sortable-th>
                     <x-sortable-th column="dossier">
                         الملف
                     </x-sortable-th>
@@ -268,9 +271,6 @@
 
                     <x-sortable-th column="degre">
                         الدرجة
-                    </x-sortable-th>
-                    <x-sortable-th column="juge" class="text-muted small fw-semibold ps-3">
-                     القاضي
                     </x-sortable-th>
                     <x-sortable-th column="position">
                         وضعية المؤسسة
@@ -297,9 +297,10 @@
 
                     <td class="pe-3 fw-semibold">
                         {{ $jugement->date_jugement->format('d/m/Y') }}
-                        @if($jugement->numero_jugement)
-                            <div class="text-muted small fw-normal">عدد {{ $jugement->numero_jugement }}</div>
-                        @endif
+                    </td>
+
+                    <td class="fw-semibold">
+                        {{ $jugement->numero_jugement ?? '—' }}
                     </td>
 
                     <td>
@@ -327,9 +328,6 @@
                        {{ $jugement->dossierTribunal?->degre?->degre_juridiction ?? '—' }}
                    </td>
 
-                    <td class="text-muted small">
-                        {{ $jugement->juge?->nom_complet ?? '—' }}
-                    </td>
 
                      <td>
                        @php
@@ -464,7 +462,7 @@
 
                 <tr>
 
-                    <td colspan="8" class="text-center py-5 text-muted">
+                    <td colspan="10" class="text-center py-5 text-muted">
 
                         <i class="bi bi-journal-x fs-1 d-block mb-2 opacity-25"></i>
 

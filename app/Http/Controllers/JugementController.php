@@ -96,6 +96,7 @@ class JugementController extends Controller
 
             ->sortable([
                 'date' => 'date_jugement',
+                'numero' => 'numero_jugement',
 
                 'dossier' => fn($q, $dir) => $q->orderBy(
                     \App\Models\DossierTribunal::select('numero_dossier_tribunal')
