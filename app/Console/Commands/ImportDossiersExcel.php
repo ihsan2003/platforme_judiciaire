@@ -438,31 +438,6 @@ class ImportDossiersExcel extends Command
         return (float) $v > 0 ? (float) $v : null;
     }
 
-    /**
-     * Date d'une cellule : numéro de série Excel, AAAA-MM-JJ ou JJ/MM/AAAA.
-     * Un texte non vide mais illisible ajoute un message et donne null.
-     */
-    private function dateCellule(string $brut, string $colonne, array &$messages): ?Carbon
-    {
-        $v = $this->chiffresLatins($this->nettoyer($brut));
-        if ($v === '') {
-            return null;
-        }
-
-        if (preg_match('/^\d{5}(\.\d+)?$/', $v)) {
-            return Carbon::create(1899, 12, 30)->addDays((int) $v)->startOfDay();
-        }
-        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
-            return Carbon::create((int) $m[1], (int) $m[2], (int) $m[3])->startOfDay();
-        }
-        if (preg_match('#^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$#', $v, $m) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
-            return Carbon::create((int) $m[3], (int) $m[2], (int) $m[1])->startOfDay();
-        }
-
-        $messages[] = "{$colonne} illisible : « {$brut} » (ignorée)";
-        return null;
-    }
-
     /** @return array{0:string,1:?string} */
     private function numeroCanonique(string $brut): array
     {

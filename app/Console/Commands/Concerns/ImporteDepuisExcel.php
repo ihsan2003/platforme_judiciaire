@@ -280,6 +280,89 @@ trait ImporteDepuisExcel
     }
 
     /**
+     * Localisation d'une ligne : la province (donc la région) DÉPEND DE LA COMMUNE, pas du tribunal.
+     *  - commune trouvée → sa province fait foi ;
+     *  - sinon province lue dans le fichier (id_province / nom_province_corrigé) ;
+     *  - sinon rien (jamais de repli sur la province du tribunal).
+     *
+     * @return array{0:?Province,1:?Commune,2:?string} [province, commune, message]
+     */
+    private function trouverLocalisation(array $row): array
+    {
+        $notes = [];
+        $province = null;
+
+        $idProvince = (int) $this->chiffresLatins($row['id_province'] ?? '') ?: null;
+        if ($idProvince) {
+            $province = Province::find($idProvince);
+        }
+        $nomProvince = $row['nom_province_corrigé'] ?? '';
+        if (! $province && $nomProvince !== '') {
+            $cleP = $this->cle($nomProvince);
+            $province = Province::all()->first(fn ($p) => $this->cle($p->province) === $cleP);
+            if (! $province) {
+                $notes[] = "Province introuvable : « {$nomProvince} »";
+            }
+        }
+
+        $commune = null;
+        $nomCommune = $this->cle($row['nom_commune'] ?? '');
+        if ($nomCommune !== '') {
+            $chercher = fn ($idProv = null) => Commune::query()
+                ->when($idProv, fn ($q) => $q->where('id_province', $idProv))
+                ->get()
+                ->filter(fn ($c) => $this->cle($c->commune) === $nomCommune);
+
+            $trouvees = $province ? $chercher($province->id) : collect();
+            if ($trouvees->isEmpty()) {
+                $trouvees = $chercher();
+                if ($province && $trouvees->count() === 1) {
+                    $notes[] = "Commune « {$row['nom_commune']} » absente de la province « {$province->province} » : province de la commune retenue";
+                }
+            }
+
+            if ($trouvees->count() === 1) {
+                $commune = $trouvees->first();
+            } elseif ($trouvees->count() > 1) {
+                $notes[] = "Commune ambiguë : « {$row['nom_commune']} » existe dans plusieurs provinces (laissée vide)";
+            } else {
+                $notes[] = "Commune introuvable : « {$row['nom_commune']} » (laissée vide)";
+            }
+        }
+
+        if ($commune) {
+            $province = Province::find($commune->id_province);
+        }
+
+        return [$province, $commune, $notes ? implode(' | ', $notes) : null];
+    }
+
+    /**
+     * Date d'une cellule : numéro de série Excel, AAAA-MM-JJ ou JJ/MM/AAAA.
+     * Un texte non vide mais illisible ajoute un message et donne null.
+     */
+    private function dateCellule(string $brut, string $colonne, array &$messages): ?Carbon
+    {
+        $v = $this->chiffresLatins($this->nettoyer($brut));
+        if ($v === '') {
+            return null;
+        }
+
+        if (preg_match('/^\d{5}(\.\d+)?$/', $v)) {
+            return Carbon::create(1899, 12, 30)->addDays((int) $v)->startOfDay();
+        }
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return Carbon::create((int) $m[1], (int) $m[2], (int) $m[3])->startOfDay();
+        }
+        if (preg_match('#^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$#', $v, $m) && checkdate((int) $m[2], (int) $m[1], (int) $m[3])) {
+            return Carbon::create((int) $m[3], (int) $m[2], (int) $m[1])->startOfDay();
+        }
+
+        $messages[] = "{$colonne} illisible : « {$brut} » (ignorée)";
+        return null;
+    }
+
+    /**
      * Retrouve un libellé de référentiel (statut, type…) par comparaison normalisée
      * (« في طور الاجراء » = « في طور الإجراء »).
      *

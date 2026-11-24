@@ -25,6 +25,8 @@ use RuntimeException;
  * Correspondances :
  *   الحالة      → statut de l'avertissement (défaut : « في طور الإجراء »)
  *   ملاحظات     → commentaire
+ *   nom_commune / nom_province_corrigé → localisation : la province (et donc la région)
+ *                 est celle de la COMMUNE, jamais celle du tribunal
  *   ملف عدد     → ignoré (« إنذار » n'est pas un numéro de dossier)
  *
  * Idempotent : même tribunal + objet + année + parties = déjà importé.
@@ -69,10 +71,9 @@ class ImportAvertissementsExcel extends Command
         $note && $messages[] = $note;
         $type = $this->trouverTypeAffaire($row['نوعية الملف'] ?? '');
 
-        $commune = $this->trouverCommune($row, $tribunal);
-        if (! $commune && ($row['nom_commune'] ?? '') !== '') {
-            $messages[] = "Commune introuvable : « {$row['nom_commune']} » (laissée vide)";
-        }
+        // Province / région : déterminées par la commune, pas par le tribunal.
+        [$province, $commune, $noteLoc] = $this->trouverLocalisation($row);
+        $noteLoc && $messages[] = $noteLoc;
 
         [$demandeur, $defendeur] = $this->partiesDeLigne($row);
         $objet = $this->vide($row['موضوع النزاع'] ?? '');
@@ -106,7 +107,7 @@ class ImportAvertissementsExcel extends Command
             'objet_litige'            => $objet,
             'id_type_affaire'         => $type->id,
             'id_tribunal'             => $tribunal->id,
-            'id_province'             => $tribunal->id_province,
+            'id_province'             => $province?->id,
             'id_commune'              => $commune?->id,
             'id_statut_avertissement' => $statut->id,
             'date_avertissement'      => $date,

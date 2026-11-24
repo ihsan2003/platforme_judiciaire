@@ -21,12 +21,12 @@ use RuntimeException;
  * séparément du fichier des dossiers.
  *
  * Colonnes attendues (en-têtes) :
- *   ملاحظات | موضوع النزاع | نوعية الملف | إحالة الى | نوع الإجراء | نوع المدعى عليه
- *   | المدعى عليه | المدعي | ملف عدد | السنة
+ *   تاريخ الحكم | الحكم | ملاحظات | موضوع النزاع | نوعية الملف | إحالة الى | نوع الإجراء
+ *   | نوع المدعى عليه | المدعى عليه | المدعي | شكاية عدد | السنة
  *   | nom_tribunal_corrigé | nom_province_corrigé | nom_commune
  *
  * Obligatoires : السنة، المدعى عليه (ou المدعي) pour déterminer le réclamant.
- * Facultatives : tribunal, نوعية الملف (laissés vides si non reconnus), الحكم.
+ * Facultatives : tribunal, نوعية الملف (laissés vides si non reconnus), الحكم, تاريخ الحكم.
  *
  * Correspondances :
  *   المدعى عليه      → réclamant (convention de l'application), type = « نوع المدعى عليه »
@@ -35,7 +35,9 @@ use RuntimeException;
  *   ملاحظات          → détails de la réclamation
  *   نوع الإجراء      → action de la réclamation (رد / إحالة)
  *   إحالة الى        → structure concernée par l'action (id_structure)
- *   ملف عدد          → ignoré (« شكاية » n'est pas un numéro de dossier)
+ *   شكاية عدد        → non stocké (signalé dans le rapport s'il est renseigné)
+ *   تاريخ الحكم      → date du jugement (sinon date lue dans « الحكم », sinon date d'ouverture)
+ *   localisation     → province/région = celles de la COMMUNE (pas du tribunal)
  *
  * Idempotent : même objet + année + tribunal + parties = déjà importée.
  *
@@ -92,10 +94,13 @@ class ImportReclamationsExcel extends Command
         if (! $type && ($row['نوعية الملف'] ?? '') !== '') {
             $messages[] = "Type d'affaire inconnu : « {$row['نوعية الملف']} » (laissé vide)";
         }
-        $commune = $tribunal ? $this->trouverCommune($row, $tribunal) : null;
-        if ($tribunal && ! $commune && ($row['nom_commune'] ?? '') !== '') {
-            $messages[] = "Commune introuvable : « {$row['nom_commune']} » (laissée vide)";
-        }
+
+        // Province / région : déterminées par la commune, pas par le tribunal.
+        [$province, $commune, $noteLoc] = $this->trouverLocalisation($row);
+        $noteLoc && $messages[] = $noteLoc;
+
+        $numeroSaisi = $this->vide($row['شكاية عدد'] ?? '');
+        $numeroSaisi && $messages[] = "« شكاية عدد » ({$numeroSaisi}) non stocké : la réclamation n'a pas de champ numéro";
 
         // Convention de l'application : le réclamant est le المدعى عليه
         // (la partie institution étant المدعي).
@@ -106,6 +111,7 @@ class ImportReclamationsExcel extends Command
 
         $objet = mb_substr($this->vide($row['موضوع النزاع'] ?? '') ?? 'شكاية', 0, 255);
         $texteHukm = $this->vide($row['الحكم'] ?? '');
+        $dateJugementCol = $this->dateCellule($row['تاريخ الحكم'] ?? '', 'تاريخ الحكم', $messages);
 
         $existe = Reclamation::where('objet', $objet)
             ->whereDate('date_reception', $date->toDateString())
@@ -149,7 +155,7 @@ class ImportReclamationsExcel extends Command
             'date_reception'        => $date,
             'id_statut_reclamation' => $statut,
             'details'               => $this->vide($row['ملاحظات'] ?? ''),
-            'id_province'           => $tribunal?->id_province,
+            'id_province'           => $province?->id,
             'id_commune'            => $commune?->id,
             'id_degre'              => $tribunal ? $degre : null,
             'id_tribunal'           => $tribunal?->id,
@@ -190,9 +196,15 @@ class ImportReclamationsExcel extends Command
         }
 
         // Jugement (colonne facultative « الحكم »)
+        if (! $texteHukm && $dateJugementCol) {
+            $messages[] = "« تاريخ الحكم » renseignée sans « الحكم » : jugement non créé";
+        }
         if ($texteHukm) {
-            [$dateJ, $noteJ] = $this->dateJugement($texteHukm, $date);
-            $noteJ && $messages[] = $noteJ;
+            $dateJ = $dateJugementCol;
+            if (! $dateJ) {
+                [$dateJ, $noteJ] = $this->dateJugement($texteHukm, $date);
+                $noteJ && $messages[] = $noteJ;
+            }
 
             ReclamationJugement::create([
                 'id_reclamation'     => $reclamation->id,
