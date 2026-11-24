@@ -35,11 +35,11 @@ use RuntimeException;
  *   ملاحظات          → détails de la réclamation
  *   نوع الإجراء      → action de la réclamation (رد / إحالة)
  *   إحالة الى        → structure concernée par l'action (id_structure)
- *   شكاية عدد        → non stocké (signalé dans le rapport s'il est renseigné)
+ *   شكاية عدد        → reclamations.numero_reclamation (espaces retirés)
  *   تاريخ الحكم      → date du jugement (sinon date lue dans « الحكم », sinon date d'ouverture)
  *   localisation     → province/région = celles de la COMMUNE (pas du tribunal)
  *
- * Idempotent : même objet + année + tribunal + parties = déjà importée.
+ * Idempotent : même objet + numéro + année + tribunal + parties = déjà importée.
  *
  *   php artisan import:reclamations reclamations.xlsx --dry-run
  */
@@ -100,7 +100,7 @@ class ImportReclamationsExcel extends Command
         $noteLoc && $messages[] = $noteLoc;
 
         $numeroSaisi = $this->vide($row['شكاية عدد'] ?? '');
-        $numeroSaisi && $messages[] = "« شكاية عدد » ({$numeroSaisi}) non stocké : la réclamation n'a pas de champ numéro";
+        $numeroSaisi = $numeroSaisi ? mb_substr(trim(preg_replace('/\s+/u', '', $numeroSaisi)), 0, 50) : null;
 
         // Convention de l'application : le réclamant est le المدعى عليه
         // (la partie institution étant المدعي).
@@ -114,6 +114,7 @@ class ImportReclamationsExcel extends Command
         $dateJugementCol = $this->dateCellule($row['تاريخ الحكم'] ?? '', 'تاريخ الحكم', $messages);
 
         $existe = Reclamation::where('objet', $objet)
+            ->where('numero_reclamation', $numeroSaisi)
             ->whereDate('date_reception', $date->toDateString())
             ->where('id_tribunal', $tribunal?->id)
             ->where('id_demandeur', $demandeur?->id)
@@ -152,6 +153,7 @@ class ImportReclamationsExcel extends Command
             'id_reclamant'          => $reclamant->id,
             'id_type_reclamation'   => $typeReclamation,
             'objet'                 => $objet,
+            'numero_reclamation'    => $numeroSaisi,
             'date_reception'        => $date,
             'id_statut_reclamation' => $statut,
             'details'               => $this->vide($row['ملاحظات'] ?? ''),

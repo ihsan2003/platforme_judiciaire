@@ -199,6 +199,9 @@
                             <dt class="col-5 text-muted fw-semibold">الموضوع</dt>
                             <dd class="col-7 fw-semibold">{{ $reclamation->objet }}</dd>
 
+                            <dt class="col-5 text-muted fw-semibold">شكاية عدد</dt>
+                            <dd class="col-7">{{ $reclamation->numero_reclamation ?? '—' }}</dd>
+
                             <dt class="col-5 text-muted fw-semibold">تاريخ الاستلام</dt>
                             <dd class="col-7">{{ $reclamation->date_reception?->format('Y/m/d') ?? '—' }}</dd>
 
@@ -224,6 +227,7 @@
                         <form action="{{ route('reclamations.update', $reclamation) }}" method="POST">
                             @csrf @method('PUT')
                             <input type="hidden" name="objet" value="{{ $reclamation->objet }}">
+                            <input type="hidden" name="numero_reclamation" value="{{ $reclamation->numero_reclamation }}">
                             <input type="hidden" name="date_reception" value="{{ $reclamation->date_reception?->format('Y-m-d') }}">
                             <input type="hidden" name="details" value="{{ $reclamation->details }}">
                             <input type="hidden" name="id_type_reclamation" value="{{ $reclamation->id_type_reclamation }}">

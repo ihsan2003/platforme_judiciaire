@@ -219,6 +219,10 @@
                          نوع المشتكي
                     </x-sortable-th>
  
+                    <x-sortable-th column="numero" class="text-muted small fw-semibold">
+                        شكاية عدد
+                    </x-sortable-th>
+
                     <x-sortable-th column="objet" class="text-muted small fw-semibold">
                         الموضوع
                     </x-sortable-th>
@@ -286,6 +290,10 @@
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
                             {{ $reclamation->reclamant?->typeReclamant?->type_reclamant ?? '—' }}
                         </span>
+                    </td>
+
+                    <td class="fw-semibold">
+                        {{ $reclamation->numero_reclamation ?? '—' }}
                     </td>
 
                     <td>
@@ -372,7 +380,7 @@
                 @empty
 
                 <tr>
-                    <td colspan="8" class="text-center py-5 text-muted">
+                    <td colspan="9" class="text-center py-5 text-muted">
 
                         <i class="bi bi-chat-left-x fs-1 d-block mb-2 opacity-25"></i>
 

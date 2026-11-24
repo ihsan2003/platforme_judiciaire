@@ -56,6 +56,7 @@ class ReclamationController extends Controller
             ->when($request->search, fn($q, $v) =>
                 $q->where(fn($q) =>
                     $q->where('objet', 'like', "%{$v}%")
+                      ->orWhere('numero_reclamation', 'like', "%{$v}%")
                       ->orWhereHas('reclamant', fn($q) => $q->where('nom', 'like', "%{$v}%"))
                       ->orWhereHas('reclamant', fn($q) => $q->where('email', 'like', "%{$v}%"))
                 )
@@ -74,6 +75,7 @@ class ReclamationController extends Controller
             })
             ->sortable([
                 'objet' => 'objet',
+                'numero' => 'numero_reclamation',
                 'date' => 'date_reception',
                 'statut' => fn($q, $dir) => $q->orderBy(
                     StatutReclamation::select('statut_reclamation')
@@ -155,6 +157,7 @@ class ReclamationController extends Controller
             'adresse_reclamant'   => 'nullable|string|max:500',
             // Réclamation
             'objet'              => 'required|string|max:500',
+            'numero_reclamation' => 'nullable|string|max:50',
             'id_type_reclamation'=> 'required|exists:type_reclamations,id',
             'date_reception'     => 'required|date',
             'details'            => 'nullable|string',
@@ -189,6 +192,7 @@ class ReclamationController extends Controller
                 'id_reclamant'          => $reclamant->id,
                 'id_type_reclamation'   => $validated['id_type_reclamation'],
                 'objet'                 => $validated['objet'],
+                'numero_reclamation'    => $validated['numero_reclamation'] ?? null,
                 'date_reception'        => $validated['date_reception'],
                 'id_statut_reclamation' => $statutId,
                 'details'               => $validated['details'] ?? null,
@@ -325,6 +329,7 @@ class ReclamationController extends Controller
 
             // Réclamation
             'objet'                 => 'required|string|max:500',
+            'numero_reclamation'    => 'nullable|string|max:50',
             'id_type_reclamation'   => 'required|exists:type_reclamations,id',
             'date_reception'        => 'required|date',
             'details'               => 'nullable|string',
@@ -349,6 +354,7 @@ class ReclamationController extends Controller
                 'id_reclamant'          => $validated['id_reclamant'],
 
                 'objet'                 => $validated['objet'],
+                'numero_reclamation'    => $validated['numero_reclamation'] ?? null,
 
                 'id_type_reclamation'   => $validated['id_type_reclamation'],
 

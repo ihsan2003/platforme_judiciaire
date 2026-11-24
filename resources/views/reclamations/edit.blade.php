@@ -40,6 +40,17 @@
                             </div>
 
                             <div class="mb-4">
+                                <label class="form-label fw-semibold small">شكاية عدد</label>
+                                <input type="text" name="numero_reclamation" maxlength="50"
+                                       class="form-control @error('numero_reclamation') is-invalid @enderror"
+                                       value="{{ old('numero_reclamation', $reclamation->numero_reclamation) }}"
+                                       placeholder="مثال : 116/3123/2024">
+                                @error('numero_reclamation')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="mb-4">
                                 <label class="form-label fw-semibold small">التفاصيل / الوصف <span class="text-danger">*</span></label>
                                 <textarea name="details" class="form-control @error('details') is-invalid @enderror" 
                                           rows="8" required placeholder="اشرح تفاصيل الشكاية هنا...">{{ old('details', $reclamation->details) }}</textarea>
