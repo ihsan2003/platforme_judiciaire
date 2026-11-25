@@ -21,6 +21,21 @@
 <div class="mb-2 d-none" id="bloc-dossier">
     <div class="row g-3">
 
+                {{-- شكاية عدد (réclamations judiciaires uniquement) --}}
+                <div class="col-12 pt-2">
+                    <label for="numero_reclamation" class="form-label fw-semibold small">شكاية عدد</label>
+                    <input type="text"
+                           name="numero_reclamation"
+                           id="numero_reclamation"
+                           maxlength="50"
+                           class="form-control form-control-sm @error('numero_reclamation') is-invalid @enderror"
+                           value="{{ old('numero_reclamation', $r?->numero_reclamation) }}"
+                           placeholder="مثال : 116/3123/2024">
+                    @error('numero_reclamation')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 {{-- درجة التقاضي --}}
                 <div class="col-12 pt-2">
                     <label for="id_degre" class="form-label fw-semibold small">

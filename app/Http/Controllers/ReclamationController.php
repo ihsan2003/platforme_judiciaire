@@ -192,7 +192,6 @@ class ReclamationController extends Controller
                 'id_reclamant'          => $reclamant->id,
                 'id_type_reclamation'   => $validated['id_type_reclamation'],
                 'objet'                 => $validated['objet'],
-                'numero_reclamation'    => $validated['numero_reclamation'] ?? null,
                 'date_reception'        => $validated['date_reception'],
                 'id_statut_reclamation' => $statutId,
                 'details'               => $validated['details'] ?? null,
@@ -354,7 +353,6 @@ class ReclamationController extends Controller
                 'id_reclamant'          => $validated['id_reclamant'],
 
                 'objet'                 => $validated['objet'],
-                'numero_reclamation'    => $validated['numero_reclamation'] ?? null,
 
                 'id_type_reclamation'   => $validated['id_type_reclamation'],
 
@@ -577,7 +575,7 @@ class ReclamationController extends Controller
      */
     private function champsDossier(array $validated, Request $request, Reclamant $reclamant, bool $modification = false): array
     {
-        $cles = ['id_degre', 'id_tribunal', 'id_type_affaire', 'id_demandeur', 'id_defendeur'];
+        $cles = ['id_degre', 'id_tribunal', 'id_type_affaire', 'id_demandeur', 'id_defendeur', 'numero_reclamation'];
         $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire', 'role_demandeur', 'role_defendeur'];
 
         $estJudiciaire = (int) $validated['id_type_reclamation'] === TypeReclamation::idJudiciaire();
@@ -605,6 +603,7 @@ class ReclamationController extends Controller
             'id_degre'        => $validated['id_degre'] ?? null,
             'id_tribunal'     => $validated['id_tribunal'] ?? null,
             'id_type_affaire' => $validated['id_type_affaire'] ?? null,
+            'numero_reclamation' => $validated['numero_reclamation'] ?? null,
             'id_demandeur'    => $idPartie($roleDemandeur),
             'id_defendeur'    => $idPartie($roleDefendeur),
         ];

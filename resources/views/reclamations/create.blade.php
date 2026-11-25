@@ -264,18 +264,6 @@
 
                     </div>
 
-                    <div class="col-sm-6">
-                        <label class="form-label fw-semibold small">شكاية عدد</label>
-                        <input type="text"
-                               name="numero_reclamation"
-                               maxlength="50"
-                               class="form-control @error('numero_reclamation') is-invalid @enderror"
-                               value="{{ old('numero_reclamation') }}"
-                               placeholder="مثال : 116/3123/2024">
-                        @error('numero_reclamation')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
 
                     <div class="col-12">
 
