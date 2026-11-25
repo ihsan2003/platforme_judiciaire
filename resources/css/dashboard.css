@@ -79,6 +79,10 @@
     .js-counter.is-flipping .counter-num { display: none; }
     .js-counter.is-flipping .flip-num { display: inline-flex !important; }
 
+    /* Les cartes sont en direction: rtl : sans ceci, le conteneur flex place le 1er chiffre
+       à droite et « 49 » s'affiche « 94 » pendant l'animation. Les nombres se lisent toujours de gauche à droite. */
+    .js-counter .flip-num { direction: ltr; unicode-bidi: isolate; }
+
     .flip-digit {
         position: relative;
         display: inline-block;
