@@ -218,7 +218,8 @@
         const serie = detail[canvas.dataset.detail];
         const type = canvas.dataset.type;
         const couleur = canvas.dataset.color || '#378ADD';
-        const total = serie ? serie.values.reduce((a, b) => a + b, 0) : 0;
+        const valeurs = serie ? (serie.series ? serie.series.flatMap((x) => x.values) : serie.values) : [];
+        const total = valeurs.reduce((a, b) => a + b, 0);
 
         if (!serie || !serie.labels.length || total === 0) {
             canvas.parentElement.innerHTML =
@@ -250,6 +251,32 @@
                                 label: (c) => ` ${c.label} : ${c.raw} (${Math.round(c.raw / total * 100)}%)`,
                             },
                         },
+                    },
+                },
+            });
+            return;
+        }
+
+        if (type === 'grouped') {
+            const couleurs = ['#0369a1', '#9d174d', '#c2410c'];
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: serie.labels,
+                    datasets: serie.series.map((x, i) => ({
+                        label: x.name,
+                        data: x.values,
+                        backgroundColor: couleurs[i % couleurs.length],
+                        borderRadius: 6,
+                        borderSkipped: false,
+                    })),
+                },
+                options: {
+                    ...base,
+                    plugins: { legend: { display: true, position: 'bottom', rtl: true, labels: { boxWidth: 10, font: { size: 11 } } } },
+                    scales: {
+                        x: { ticks: { font: { size: 10 } }, grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid },
                     },
                 },
             });

@@ -1,13 +1,8 @@
 {{--
     Bloc de cartes statistiques.
-    Variables : $titre, $icone, $couleur, $cards (liste), $colClass
+    Variables : $cards (liste), $colClass
     Chaque carte : label, value, icon, bg, ic, trend_sign, trend_num, trend_suffix, up, arrow
 --}}
-<div class="d-flex align-items-center gap-2 mb-2" style="direction: rtl;">
-    <span class="card-icon-sm" style="background:{{ $couleur }}1a;color:{{ $couleur }}"><i class="bi {{ $icone }}"></i></span>
-    <h6 class="fw-bold mb-0">{{ $titre }}</h6>
-    <div class="flex-grow-1 border-top ms-2" style="opacity:.15"></div>
-</div>
 <div class="row g-3 mb-4" style="direction: rtl;">
     @foreach($cards as $s)
     <div class="{{ $colClass }}">

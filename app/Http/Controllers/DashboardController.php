@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use App\Models\ActionReclamation;
 use App\Models\Audience;
 use App\Models\Avertissement;
 use Illuminate\Database\Eloquent\Builder;
@@ -477,68 +476,55 @@ class DashboardController extends Controller
     private function donneesDetaillees(): array
     {
         return [
-            // Dossiers
-            'dossiers_statut'  => $this->repartition(
-                DossierJudiciaire::query()->join('statut_dossiers', 'dossier_judiciaires.id_statut_dossier', '=', 'statut_dossiers.id'),
-                'statut_dossiers.statut_dossier'
-            ),
-            'dossiers_degre'   => $this->repartition(
+            'dossiers_degre' => $this->repartition(
                 DossierTribunal::query()->join('degre_juridictions', 'dossier_tribunaux.id_degre', '=', 'degre_juridictions.id'),
                 'degre_juridictions.degre_juridiction'
             ),
-            'dossiers_tribunal' => $this->repartition(
-                DossierTribunal::query()->join('tribunaux', 'dossier_tribunaux.id_tribunal', '=', 'tribunaux.id'),
-                'tribunaux.nom_tribunal',
-                8
-            ),
-            'jugements_type'   => $this->repartition(
-                Jugement::query()->join('type_jugements', 'jugements.id_type_jugement', '=', 'type_jugements.id'),
-                'type_jugements.type_jugement'
-            ),
-            'jugements_mensuel' => $this->serieMensuelle(Jugement::query(), 'jugements.date_jugement'),
-
-            // Réclamations
-            'reclamations_mensuel'  => $this->serieMensuelle(Reclamation::query(), 'reclamations.date_reception'),
             'reclamations_reclamant' => $this->repartition(
                 Reclamation::query()
                     ->join('reclamants', 'reclamations.id_reclamant', '=', 'reclamants.id')
                     ->join('type_reclamants', 'reclamants.id_type_reclamant', '=', 'type_reclamants.id'),
                 'type_reclamants.type_reclamant'
             ),
-            'reclamations_region'  => $this->repartition(
-                Reclamation::query()
-                    ->leftJoin('provinces', 'reclamations.id_province', '=', 'provinces.id')
-                    ->leftJoin('regions', 'provinces.id_region', '=', 'regions.id'),
-                'regions.region',
-                8
-            ),
-            'reclamations_action'  => $this->repartition(
-                ActionReclamation::query()->join('type_actions', 'action_reclamations.id_type_action', '=', 'type_actions.id'),
-                'type_actions.type_action'
-            ),
-
-            // Avertissements
             'avertissements_mensuel' => $this->serieMensuelle(Avertissement::query(), 'avertissements.date_avertissement'),
-            'avertissements_statut'  => $this->repartition(
-                Avertissement::query()->join('statut_avertissements', 'avertissements.id_statut_avertissement', '=', 'statut_avertissements.id'),
-                'statut_avertissements.statut_avertissement'
-            ),
-            'avertissements_affaire' => $this->repartition(
-                Avertissement::query()->join('type_affaires', 'avertissements.id_type_affaire', '=', 'type_affaires.id'),
-                'type_affaires.affaire'
-            ),
-            'avertissements_region'  => $this->repartition(
-                Avertissement::query()
-                    ->leftJoin('provinces', 'avertissements.id_province', '=', 'provinces.id')
-                    ->leftJoin('regions', 'provinces.id_region', '=', 'regions.id'),
-                'regions.region',
-                8
-            ),
-            'avertissements_tribunal' => $this->repartition(
-                Avertissement::query()->join('tribunaux', 'avertissements.id_tribunal', '=', 'tribunaux.id'),
-                'tribunaux.nom_tribunal',
-                8
-            ),
+            'affaire_comparaison'    => $this->comparaisonParTypeAffaire(),
+        ];
+    }
+
+    /**
+     * ملفات / شكايات / إنذارات côte à côte, par نوعية الملف (type d'affaire).
+     * Seuls les types qui ont au moins une ligne sont gardés, du plus au moins fréquent.
+     * Les réclamations n'ont un type d'affaire que lorsqu'elles sont judiciaires.
+     */
+    private function comparaisonParTypeAffaire(): array
+    {
+        $compter = fn (Builder $q) => $q->whereNotNull('id_type_affaire')
+            ->selectRaw('id_type_affaire, COUNT(*) as total')
+            ->groupBy('id_type_affaire')
+            ->pluck('total', 'id_type_affaire');
+
+        $dossiers       = $compter(DossierJudiciaire::query());
+        $reclamations   = $compter(Reclamation::query());
+        $avertissements = $compter(Avertissement::query());
+
+        $types = TypeAffaire::pluck('affaire', 'id')
+            ->map(fn ($libelle, $id) => [
+                'libelle' => $libelle,
+                'd' => (int) $dossiers->get($id, 0),
+                'r' => (int) $reclamations->get($id, 0),
+                'a' => (int) $avertissements->get($id, 0),
+            ])
+            ->filter(fn ($t) => $t['d'] + $t['r'] + $t['a'] > 0)
+            ->sortByDesc(fn ($t) => $t['d'] + $t['r'] + $t['a'])
+            ->values();
+
+        return [
+            'labels' => $types->pluck('libelle')->all(),
+            'series' => [
+                ['name' => 'الملفات',   'values' => $types->pluck('d')->all()],
+                ['name' => 'الشكايات',  'values' => $types->pluck('r')->all()],
+                ['name' => 'الإنذارات', 'values' => $types->pluck('a')->all()],
+            ],
         ];
     }
 

@@ -39,38 +39,31 @@
     </div>
 </div>
 
-{{-- ══ STAT CARDS : ملفات / شكايات / إنذارات ══ --}}
+{{-- ══ STAT CARDS : ملفات / شكايات / إنذارات (un seul bloc) ══ --}}
 @php
+    $signe = fn ($pct) => $pct >= 0 ? '+' : '-';
     $pctDe = fn ($v, $t) => $t > 0 ? round($v / $t * 100) : 0;
     $upDossiers = $dossiers['croissance_pct'] > 0 ? true : ($dossiers['croissance_pct'] < 0 ? false : null);
-    $signe = fn ($pct) => $pct >= 0 ? '+' : '-';
 
-    $cartesDossiers = [
-        ['label'=>'إجمالي الملفات',  'value'=>$dossiers['total'],      'icon'=>'bi-folder2-open',    'bg'=>'#e0f2fe','ic'=>'#0369a1', 'trend_sign'=>$signe($dossiers['croissance_pct']), 'trend_num'=>abs($dossiers['croissance_pct']), 'trend_suffix'=>'% هذا الشهر', 'up'=>$upDossiers, 'arrow'=>$upDossiers],
-        ['label'=>'الملفات النشطة', 'value'=>$dossiers['actifs'],     'icon'=>'bi-activity',        'bg'=>'#dcfce7','ic'=>'#15803d', 'trend_sign'=>null, 'trend_num'=>$dossiers['actifs_ce_mois'],     'trend_suffix'=>' هذا الشهر',   'up'=>$dossiers['up_actifs'],     'arrow'=>$dossiers['up_actifs']],
-        ['label'=>'قيد النظر',        'value'=>$dossiers['en_cours'],   'icon'=>'bi-hourglass-split', 'bg'=>'#fef3c7','ic'=>'#b45309', 'trend_sign'=>null, 'trend_num'=>$dossiers['en_cours_ce_mois'],   'trend_suffix'=>' هذا الشهر',   'up'=>$dossiers['up_en_cours'],   'arrow'=>$dossiers['up_en_cours']],
-        ['label'=>'المحكومة',           'value'=>$dossiers['juges'],      'icon'=>'bi-journal-text',    'bg'=>'#ede9fe','ic'=>'#7e22ce', 'trend_sign'=>null, 'trend_num'=>$dossiers['jugements_semaine'],  'trend_suffix'=>' هذا الأسبوع', 'up'=>$dossiers['up_jugements'],  'arrow'=>$dossiers['up_jugements']],
-        ['label'=>'ملفات التنفيذ',      'value'=>$dossiers['executions'], 'icon'=>'bi-shield-check',    'bg'=>'#dcfce7','ic'=>'#15803d', 'trend_sign'=>null, 'trend_num'=>$dossiers['executions_ce_mois'],'trend_suffix'=>' هذا الشهر',   'up'=>$dossiers['up_executions'], 'arrow'=>$dossiers['up_executions']],
-    ];
+    $cartes = [
+        ['label'=>'إجمالي الملفات', 'value'=>$dossiers['total'], 'icon'=>'bi-folder2-open', 'bg'=>'#e0f2fe','ic'=>'#0369a1',
+            'trend_sign'=>$signe($dossiers['croissance_pct']), 'trend_num'=>abs($dossiers['croissance_pct']), 'trend_suffix'=>'% هذا الشهر', 'up'=>$upDossiers, 'arrow'=>$upDossiers],
+        ['label'=>'الملفات النشطة', 'value'=>$dossiers['actifs'], 'icon'=>'bi-activity', 'bg'=>'#dcfce7','ic'=>'#15803d',
+            'trend_sign'=>null, 'trend_num'=>$dossiers['actifs_ce_mois'], 'trend_suffix'=>' هذا الشهر', 'up'=>$dossiers['up_actifs'], 'arrow'=>$dossiers['up_actifs']],
 
-    $cartesReclamations = [
-        ['label'=>'إجمالي الشكايات', 'value'=>$reclamations['total'],     'icon'=>'bi-chat-left-text',  'bg'=>'#fce7f3','ic'=>'#9d174d', 'trend_sign'=>$signe($reclamations['croissance_pct']), 'trend_num'=>abs($reclamations['croissance_pct']), 'trend_suffix'=>'% هذا الشهر', 'up'=>$reclamations['up_pct'], 'arrow'=>$reclamations['arrow_pct']],
-        ['label'=>'قيد المعالجة',     'value'=>$reclamations['en_cours'],  'icon'=>'bi-hourglass-split', 'bg'=>'#fef3c7','ic'=>'#b45309', 'trend_sign'=>null, 'trend_num'=>$pctDe($reclamations['en_cours'], $reclamations['total']),  'trend_suffix'=>'% من الإجمالي', 'up'=>null, 'arrow'=>null],
-        ['label'=>'تمت المعالجة',     'value'=>$reclamations['traitees'],  'icon'=>'bi-check-circle',    'bg'=>'#dcfce7','ic'=>'#15803d', 'trend_sign'=>null, 'trend_num'=>$pctDe($reclamations['traitees'], $reclamations['total']),  'trend_suffix'=>'% من الإجمالي', 'up'=>null, 'arrow'=>null],
-        ['label'=>'مغلقة',            'value'=>$reclamations['cloturees'], 'icon'=>'bi-archive',         'bg'=>'#f1f5f9','ic'=>'#475569', 'trend_sign'=>null, 'trend_num'=>$pctDe($reclamations['cloturees'], $reclamations['total']), 'trend_suffix'=>'% من الإجمالي', 'up'=>null, 'arrow'=>null],
-    ];
+        ['label'=>'إجمالي الشكايات', 'value'=>$reclamations['total'], 'icon'=>'bi-chat-left-text', 'bg'=>'#fce7f3','ic'=>'#9d174d',
+            'trend_sign'=>$signe($reclamations['croissance_pct']), 'trend_num'=>abs($reclamations['croissance_pct']), 'trend_suffix'=>'% هذا الشهر', 'up'=>$reclamations['up_pct'], 'arrow'=>$reclamations['arrow_pct']],
+        ['label'=>'شكايات قيد المعالجة', 'value'=>$reclamations['en_cours'], 'icon'=>'bi-hourglass-split', 'bg'=>'#fef3c7','ic'=>'#b45309',
+            'trend_sign'=>null, 'trend_num'=>$pctDe($reclamations['en_cours'], $reclamations['total']), 'trend_suffix'=>'% من الشكايات', 'up'=>null, 'arrow'=>null],
 
-    $cartesAvertissements = [
-        ['label'=>'إجمالي الإنذارات', 'value'=>$avertissements['total'],         'icon'=>'bi-exclamation-octagon', 'bg'=>'#ffedd5','ic'=>'#c2410c', 'trend_sign'=>$signe($avertissements['croissance_pct']), 'trend_num'=>abs($avertissements['croissance_pct']), 'trend_suffix'=>'% هذا الشهر', 'up'=>$avertissements['up_pct'], 'arrow'=>$avertissements['arrow_pct']],
-        ['label'=>'في طور الإجراء',    'value'=>$avertissements['en_cours'],      'icon'=>'bi-hourglass-split',     'bg'=>'#fef3c7','ic'=>'#b45309', 'trend_sign'=>null, 'trend_num'=>$pctDe($avertissements['en_cours'], $avertissements['total']),     'trend_suffix'=>'% من الإجمالي', 'up'=>null, 'arrow'=>null],
-        ['label'=>'موضوع حكم',         'value'=>$avertissements['avec_jugement'], 'icon'=>'bi-journal-text',        'bg'=>'#ede9fe','ic'=>'#7e22ce', 'trend_sign'=>null, 'trend_num'=>$pctDe($avertissements['avec_jugement'], $avertissements['total']), 'trend_suffix'=>'% من الإجمالي', 'up'=>null, 'arrow'=>null],
-        ['label'=>'محفوظة',            'value'=>$avertissements['classes'],       'icon'=>'bi-archive',             'bg'=>'#f1f5f9','ic'=>'#475569', 'trend_sign'=>null, 'trend_num'=>$pctDe($avertissements['classes'], $avertissements['total']),       'trend_suffix'=>'% من الإجمالي', 'up'=>null, 'arrow'=>null],
+        ['label'=>'إجمالي الإنذارات', 'value'=>$avertissements['total'], 'icon'=>'bi-exclamation-octagon', 'bg'=>'#ffedd5','ic'=>'#c2410c',
+            'trend_sign'=>$signe($avertissements['croissance_pct']), 'trend_num'=>abs($avertissements['croissance_pct']), 'trend_suffix'=>'% هذا الشهر', 'up'=>$avertissements['up_pct'], 'arrow'=>$avertissements['arrow_pct']],
+        ['label'=>'إنذارات في طور الإجراء', 'value'=>$avertissements['en_cours'], 'icon'=>'bi-hourglass-split', 'bg'=>'#fef3c7','ic'=>'#b45309',
+            'trend_sign'=>null, 'trend_num'=>$pctDe($avertissements['en_cours'], $avertissements['total']), 'trend_suffix'=>'% من الإنذارات', 'up'=>null, 'arrow'=>null],
     ];
 @endphp
 
-@include('dashboard._stat_cards', ['titre'=>'الملفات القضائية',  'icone'=>'bi-folder2-open',       'couleur'=>'#0369a1', 'cards'=>$cartesDossiers,       'colClass'=>'col-6 col-md-4 col-xl'])
-@include('dashboard._stat_cards', ['titre'=>'الشكايات',            'icone'=>'bi-chat-left-text',     'couleur'=>'#9d174d', 'cards'=>$cartesReclamations,   'colClass'=>'col-6 col-md-3'])
-@include('dashboard._stat_cards', ['titre'=>'الإنذارات',           'icone'=>'bi-exclamation-octagon','couleur'=>'#c2410c', 'cards'=>$cartesAvertissements, 'colClass'=>'col-6 col-md-3'])
+@include('dashboard._stat_cards', ['cards' => $cartes, 'colClass' => 'col-6 col-md-4 col-xl-2'])
 
 {{-- ══ CHARTS ROW ══ --}}
 <div class="row g-3 mb-4" style="direction: rtl;">
@@ -313,7 +306,7 @@
 
 </div>
 
-{{-- ══ ANALYSES DÉTAILLÉES (ملفات / شكايات / إنذارات) ══ --}}
+{{-- ══ GRAPHES AJOUTÉS : degré, type de réclamant, avertissements par mois, comparaison par type de dossier ══ --}}
 @include('dashboard._detail_charts')
 
 {{-- ══ BOTTOM ROW : AGENDA + ALERTES + DOSSIERS ══ --}}
