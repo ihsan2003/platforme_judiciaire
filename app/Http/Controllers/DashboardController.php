@@ -5,7 +5,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use App\Models\ActionReclamation;
 use App\Models\Audience;
+use App\Models\Avertissement;
+use Illuminate\Database\Eloquent\Builder;
+use App\Models\StatutAvertissement;
 use App\Models\DossierJudiciaire;
 use App\Models\DossierTribunal;
 use App\Models\Execution;
@@ -409,9 +413,14 @@ class DashboardController extends Controller
             'values' => $statsReclamationsParType->pluck('total')->map(fn ($v) => (int) $v)->toArray(),
         ];
 
+        $avertissements = $this->statsAvertissements($moisPrecedentAnnee, $moisPrecedentMois);
+        $detail         = $this->donneesDetaillees();
+
         return view('dashboard.index', compact(
             'dossiers',
             'reclamations',
+            'avertissements',
+            'detail',
             'alertes',
             'audiencesAVenir',
             'derniersDossiers',
@@ -423,6 +432,154 @@ class DashboardController extends Controller
             'reclamationsParType',    
         ));
 
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  AVERTISSEMENTS (إنذارات) : cartes
+    // ═══════════════════════════════════════════════════════════════
+    private function statsAvertissements(int $anneePrec, int $moisPrec): array
+    {
+        $parStatut = Avertissement::query()
+            ->join('statut_avertissements', 'avertissements.id_statut_avertissement', '=', 'statut_avertissements.id')
+            ->selectRaw('statut_avertissements.statut_avertissement as statut, COUNT(*) as total')
+            ->groupBy('statut')
+            ->pluck('total', 'statut');
+
+        $ceMois = Avertissement::whereYear('date_avertissement', now()->year)
+            ->whereMonth('date_avertissement', now()->month)->count();
+        $moisPrecedent = Avertissement::whereYear('date_avertissement', $anneePrec)
+            ->whereMonth('date_avertissement', $moisPrec)->count();
+
+        $croissance = $moisPrecedent > 0
+            ? round((($ceMois - $moisPrecedent) / $moisPrecedent) * 100, 1)
+            : ($ceMois > 0 ? 100.0 : 0.0);
+
+        $total = Avertissement::count();
+        $avecJugement = Avertissement::whereHas('jugements')->count();
+
+        return [
+            'total'          => $total,
+            'en_cours'       => (int) $parStatut->get(StatutAvertissement::DEFAUT, 0),
+            'classes'        => (int) $parStatut->get(StatutAvertissement::CLASSEMENT, 0),
+            'avec_jugement'  => $avecJugement,
+            'sans_jugement'  => max(0, $total - $avecJugement),
+            'ce_mois'        => $ceMois,
+            'croissance_pct' => $croissance,
+            // Comme pour les réclamations : une hausse n'est pas une bonne nouvelle (couleur inversée)
+            'arrow_pct'      => $croissance > 0 ? true : ($croissance < 0 ? false : null),
+            'up_pct'         => $croissance < 0 ? true : ($croissance > 0 ? false : null),
+        ];
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  Graphes détaillés. Format commun : ['labels' => [...], 'values' => [...]]
+    // ═══════════════════════════════════════════════════════════════
+    private function donneesDetaillees(): array
+    {
+        return [
+            // Dossiers
+            'dossiers_statut'  => $this->repartition(
+                DossierJudiciaire::query()->join('statut_dossiers', 'dossier_judiciaires.id_statut_dossier', '=', 'statut_dossiers.id'),
+                'statut_dossiers.statut_dossier'
+            ),
+            'dossiers_degre'   => $this->repartition(
+                DossierTribunal::query()->join('degre_juridictions', 'dossier_tribunaux.id_degre', '=', 'degre_juridictions.id'),
+                'degre_juridictions.degre_juridiction'
+            ),
+            'dossiers_tribunal' => $this->repartition(
+                DossierTribunal::query()->join('tribunaux', 'dossier_tribunaux.id_tribunal', '=', 'tribunaux.id'),
+                'tribunaux.nom_tribunal',
+                8
+            ),
+            'jugements_type'   => $this->repartition(
+                Jugement::query()->join('type_jugements', 'jugements.id_type_jugement', '=', 'type_jugements.id'),
+                'type_jugements.type_jugement'
+            ),
+            'jugements_mensuel' => $this->serieMensuelle(Jugement::query(), 'jugements.date_jugement'),
+
+            // Réclamations
+            'reclamations_mensuel'  => $this->serieMensuelle(Reclamation::query(), 'reclamations.date_reception'),
+            'reclamations_reclamant' => $this->repartition(
+                Reclamation::query()
+                    ->join('reclamants', 'reclamations.id_reclamant', '=', 'reclamants.id')
+                    ->join('type_reclamants', 'reclamants.id_type_reclamant', '=', 'type_reclamants.id'),
+                'type_reclamants.type_reclamant'
+            ),
+            'reclamations_region'  => $this->repartition(
+                Reclamation::query()
+                    ->leftJoin('provinces', 'reclamations.id_province', '=', 'provinces.id')
+                    ->leftJoin('regions', 'provinces.id_region', '=', 'regions.id'),
+                'regions.region',
+                8
+            ),
+            'reclamations_action'  => $this->repartition(
+                ActionReclamation::query()->join('type_actions', 'action_reclamations.id_type_action', '=', 'type_actions.id'),
+                'type_actions.type_action'
+            ),
+
+            // Avertissements
+            'avertissements_mensuel' => $this->serieMensuelle(Avertissement::query(), 'avertissements.date_avertissement'),
+            'avertissements_statut'  => $this->repartition(
+                Avertissement::query()->join('statut_avertissements', 'avertissements.id_statut_avertissement', '=', 'statut_avertissements.id'),
+                'statut_avertissements.statut_avertissement'
+            ),
+            'avertissements_affaire' => $this->repartition(
+                Avertissement::query()->join('type_affaires', 'avertissements.id_type_affaire', '=', 'type_affaires.id'),
+                'type_affaires.affaire'
+            ),
+            'avertissements_region'  => $this->repartition(
+                Avertissement::query()
+                    ->leftJoin('provinces', 'avertissements.id_province', '=', 'provinces.id')
+                    ->leftJoin('regions', 'provinces.id_region', '=', 'regions.id'),
+                'regions.region',
+                8
+            ),
+            'avertissements_tribunal' => $this->repartition(
+                Avertissement::query()->join('tribunaux', 'avertissements.id_tribunal', '=', 'tribunaux.id'),
+                'tribunaux.nom_tribunal',
+                8
+            ),
+        ];
+    }
+
+    /**
+     * Répartition « libellé → nombre » (tri décroissant, limitée à $limite lignes).
+     * Un libellé vide (jointure gauche sans correspondance) devient « غير محدد ».
+     */
+    private function repartition(Builder $query, string $colonneLibelle, ?int $limite = null): array
+    {
+        $lignes = $query
+            ->selectRaw("COALESCE({$colonneLibelle}, 'غير محدد') as libelle, COUNT(*) as total")
+            ->groupBy('libelle')
+            ->orderByDesc('total')
+            ->when($limite, fn ($q) => $q->limit($limite))
+            ->get();
+
+        return [
+            'labels' => $lignes->pluck('libelle')->all(),
+            'values' => $lignes->pluck('total')->map(fn ($v) => (int) $v)->all(),
+        ];
+    }
+
+    /** Nombre de lignes par mois sur les 12 derniers mois (mois sans ligne = 0). */
+    private function serieMensuelle(Builder $query, string $colonneDate): array
+    {
+        $brut = $query
+            ->whereNotNull($colonneDate)
+            ->where($colonneDate, '>=', now()->subMonths(11)->startOfMonth())
+            ->selectRaw("DATE_FORMAT({$colonneDate}, '%Y-%m') as mois, COUNT(*) as total")
+            ->groupBy('mois')
+            ->pluck('total', 'mois');
+
+        $labels = [];
+        $values = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $date     = now()->subMonths($i);
+            $labels[] = $date->translatedFormat('M Y');
+            $values[] = (int) $brut->get($date->format('Y-m'), 0);
+        }
+
+        return ['labels' => $labels, 'values' => $values];
     }
 
     public function dossiersParRegion(): JsonResponse

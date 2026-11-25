@@ -206,6 +206,93 @@
     });
 })();
 
+/* Graphes détaillés : générés à partir de <canvas data-detail data-type> et window.dashboardDetail */
+(function () {
+    const detail = window.dashboardDetail;
+    if (!detail || typeof Chart === 'undefined') return;
+
+    const PALETTE = ['#378ADD', '#639922', '#BA7517', '#E24B4A', '#7e22ce', '#0e9aa7', '#c2410c', '#888780', '#d946ef', '#0891b2'];
+    const grid = { color: 'rgba(0,0,0,0.04)' };
+
+    document.querySelectorAll('canvas[data-detail]').forEach((canvas) => {
+        const serie = detail[canvas.dataset.detail];
+        const type = canvas.dataset.type;
+        const couleur = canvas.dataset.color || '#378ADD';
+        const total = serie ? serie.values.reduce((a, b) => a + b, 0) : 0;
+
+        if (!serie || !serie.labels.length || total === 0) {
+            canvas.parentElement.innerHTML =
+                '<div class="d-flex h-100 align-items-center justify-content-center text-muted small">لا توجد بيانات</div>';
+            return;
+        }
+
+        const base = { responsive: true, maintainAspectRatio: false };
+
+        if (type === 'doughnut') {
+            new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: serie.labels,
+                    datasets: [{
+                        data: serie.values,
+                        backgroundColor: serie.labels.map((_, i) => PALETTE[i % PALETTE.length]),
+                        borderWidth: 0,
+                        hoverOffset: 5,
+                    }],
+                },
+                options: {
+                    ...base,
+                    cutout: '62%',
+                    plugins: {
+                        legend: { display: true, position: 'bottom', rtl: true, labels: { boxWidth: 10, font: { size: 11 } } },
+                        tooltip: {
+                            callbacks: {
+                                label: (c) => ` ${c.label} : ${c.raw} (${Math.round(c.raw / total * 100)}%)`,
+                            },
+                        },
+                    },
+                },
+            });
+            return;
+        }
+
+        const horizontal = type === 'hbar';
+        const isLine = type === 'line';
+        new Chart(canvas, {
+            type: isLine ? 'line' : 'bar',
+            data: {
+                labels: serie.labels,
+                datasets: [{
+                    data: serie.values,
+                    borderColor: couleur,
+                    backgroundColor: isLine ? couleur + '14' : couleur,
+                    borderWidth: isLine ? 2 : 0,
+                    pointRadius: isLine ? 3 : 0,
+                    pointBackgroundColor: couleur,
+                    fill: isLine,
+                    tension: .35,
+                    borderRadius: isLine ? 0 : 6,
+                    borderSkipped: false,
+                }],
+            },
+            options: {
+                ...base,
+                indexAxis: horizontal ? 'y' : 'x',
+                plugins: { legend: { display: false } },
+                scales: horizontal
+                    ? {
+                        x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid },
+                        y: { ticks: { font: { size: 10 } }, grid: { display: false } },
+                    }
+                    : {
+                        x: { ticks: { font: { size: 10 }, maxRotation: 30 }, grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid },
+                    },
+            },
+        });
+    });
+})();
+
 /* Animation des chiffres dans les cartes statistiques.
    - 1er affichage de la carte : fondu + comptage progressif (opacité/translation + odomètre).
    - Une fois le comptage terminé : la carte rejoue automatiquement, toutes les
