@@ -87,13 +87,7 @@
 </div>
 
 {{-- ══ الملفات القضائية ══ --}}
-<div class="row g-3 mb-3" style="direction: rtl;">
-    @include('dashboard._chart', [
-        'titre' => 'عدد الملفات المفتوحة شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
-        'type' => 'line', 'col' => 'col-12', 'evolution' => 'dossiers',
-        'labels' => $evolutionMois['labels'], 'values' => $evolutionMois['values'],
-    ])
-</div>
+
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._donut', [
         'titre' => 'التوزيع حسب الحالة', 'icone' => 'bi-pie-chart', 'couleur' => $C_DOSS,
@@ -116,6 +110,14 @@
         'labels' => ['حاضر', 'غائب'], 'values' => [$statsPresenceAvocat['present'], $statsPresenceAvocat['absent']],
         'colors' => [$GREEN, $RED], 'centreVal' => $statsPresenceAvocat['pct_present'] . '%', 'centreLab' => 'نسبة الحضور',
         'note' => '(الجلسات المنعقدة فقط — ' . $statsPresenceAvocat['total'] . ' جلسة)',
+    ])
+</div>
+
+<div class="row g-3 mb-3" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'عدد الملفات المفتوحة شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
+        'type' => 'line', 'col' => 'col-12', 'evolution' => 'dossiers',
+        'labels' => $evolutionMois['labels'], 'values' => $evolutionMois['values'],
     ])
 </div>
 
@@ -155,6 +157,55 @@
         'type' => 'line', 'col' => 'col-12', 'evolution' => 'avertissements',
         'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
     ])
+</div>
+
+{{-- ══ المالية ══ --}}
+<div class="row g-3 mb-4" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'المبالغ المحكوم بها شهرياً (بالدرهم)', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
+        'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money', 'evolution' => 'finances',
+        'labels' => $statsFinancesGraphe['mensuel_labels'], 'values' => $statsFinancesGraphe['mensuel_values'],
+    ])
+    {{-- الخلاصة المالية --}}
+    <div class="col-lg-4">
+        <div class="card-modern h-100">
+            <div class="card-modern-hd">
+                <div class="card-modern-title">
+                    <div class="card-icon-sm ms-2" style="background:#fef3c7;color:#b45309"><i class="bi bi-cash-stack"></i></div>
+                    الخلاصة المالية
+                </div>
+            </div>
+            <div class="card-modern-body">
+                @php
+                    $mTotal   = $statsFinancesGraphe['montant_total'];
+                    $mPaye    = $statsFinancesGraphe['montant_paye'];
+                    $mRestant = $statsFinancesGraphe['montant_restant'];
+                    $mPour    = $statsFinancesGraphe['montant_pour'];
+                    $mContre  = $statsFinancesGraphe['montant_contre'];
+                    $pctPaye  = $mTotal > 0 ? min(100, round($mPaye/$mTotal*100)) : 0;
+                    $fmt = fn($v) => $v >= 1000000
+                        ? number_format($v/1000000,2,',',' ').' م.د'
+                        : number_format($v,0,',',' ').' درهم';
+                @endphp
+
+                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a3a5c;margin-left:4px"></span>إجمالي المحكوم به</span><span class="fin-val-sm">{{ $fmt($mTotal) }}</span></div>
+                <div class="fin-bar"><div class="fin-bar-inner" style="width:100%;background:#1a3a5c"></div></div>
+
+                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#639922;margin-left:4px"></span>المؤدى</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPaye) }}</span></div>
+                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ $pctPaye }}%;background:#639922"></div></div>
+                <div class="mb-2 text-muted" style="font-size:.68rem; text-align: left;">تم تحصيل {{ $pctPaye }}%</div>
+
+                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-left:4px"></span>المتبقي</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mRestant) }}</span></div>
+                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ 100-$pctPaye }}%;background:#ef4444"></div></div>
+
+                <div class="mt-3 pt-3" style="border-top:1px solid var(--border)">
+                    <div class="fin-row mb-1"><span class="fin-label-sm"><i class="bi bi-arrow-up-circle text-success me-1"></i>لصالح المؤسسة</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPour) }}</span></div>
+                    <div class="fin-row"><span class="fin-label-sm"><i class="bi bi-arrow-down-circle text-danger me-1"></i>ضد المؤسسة</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mContre) }}</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </div>
 
 {{-- ══ BOTTOM ROW : AGENDA + ALERTES + DOSSIERS ══ --}}
@@ -298,54 +349,6 @@
 
 </div>
 
-{{-- ══ المالية ══ --}}
-<div class="row g-3 mb-4" style="direction: rtl;">
-    @include('dashboard._chart', [
-        'titre' => 'المبالغ المحكوم بها شهرياً (بالدرهم)', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
-        'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money', 'evolution' => 'finances',
-        'labels' => $statsFinancesGraphe['mensuel_labels'], 'values' => $statsFinancesGraphe['mensuel_values'],
-    ])
-    {{-- الخلاصة المالية --}}
-    <div class="col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#fef3c7;color:#b45309"><i class="bi bi-cash-stack"></i></div>
-                    الخلاصة المالية
-                </div>
-            </div>
-            <div class="card-modern-body">
-                @php
-                    $mTotal   = $statsFinancesGraphe['montant_total'];
-                    $mPaye    = $statsFinancesGraphe['montant_paye'];
-                    $mRestant = $statsFinancesGraphe['montant_restant'];
-                    $mPour    = $statsFinancesGraphe['montant_pour'];
-                    $mContre  = $statsFinancesGraphe['montant_contre'];
-                    $pctPaye  = $mTotal > 0 ? min(100, round($mPaye/$mTotal*100)) : 0;
-                    $fmt = fn($v) => $v >= 1000000
-                        ? number_format($v/1000000,2,',',' ').' م.د'
-                        : number_format($v,0,',',' ').' درهم';
-                @endphp
-
-                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a3a5c;margin-left:4px"></span>إجمالي المحكوم به</span><span class="fin-val-sm">{{ $fmt($mTotal) }}</span></div>
-                <div class="fin-bar"><div class="fin-bar-inner" style="width:100%;background:#1a3a5c"></div></div>
-
-                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#639922;margin-left:4px"></span>المؤدى</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPaye) }}</span></div>
-                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ $pctPaye }}%;background:#639922"></div></div>
-                <div class="mb-2 text-muted" style="font-size:.68rem; text-align: left;">تم تحصيل {{ $pctPaye }}%</div>
-
-                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-left:4px"></span>المتبقي</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mRestant) }}</span></div>
-                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ 100-$pctPaye }}%;background:#ef4444"></div></div>
-
-                <div class="mt-3 pt-3" style="border-top:1px solid var(--border)">
-                    <div class="fin-row mb-1"><span class="fin-label-sm"><i class="bi bi-arrow-up-circle text-success me-1"></i>لصالح المؤسسة</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPour) }}</span></div>
-                    <div class="fin-row"><span class="fin-label-sm"><i class="bi bi-arrow-down-circle text-danger me-1"></i>ضد المؤسسة</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mContre) }}</span></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-</div>
 
 <div class="card-modern mb-4">
     <div class="card-modern-hd">
