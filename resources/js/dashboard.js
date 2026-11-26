@@ -34,6 +34,69 @@
     const tooltip = { rtl: true, textDirection: 'rtl', padding: 10, cornerRadius: 8, boxPadding: 4 };
     const nombre = (v) => Number(v).toLocaleString('en-US');
 
+    /* ───── Filtres année / mois des graphes d'évolution ─────
+       Données : window.dashboardEvolution[nom] = { 'YYYY-MM-DD': total }.
+       - année « آخر 12 شهراً » + mois « كل الأشهر » : 12 derniers mois (affichage d'origine)
+       - année choisie, tous les mois               : janvier → décembre de cette année
+       - un mois choisi (année courante si aucune)  : une barre par jour du mois */
+    const MOIS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
+    const pad = (n) => String(n).padStart(2, '0');
+
+    function brancherFiltres(canvas, chart) {
+        const jours = (window.dashboardEvolution || {})[canvas.dataset.evolution] || {};
+        const bloc = canvas.closest('.card-modern');
+        const selAn = bloc.querySelector('.evo-year');
+        const selMois = bloc.querySelector('.evo-month');
+        if (!selAn || !selMois) return;
+
+        const maintenant = new Date();
+        const anCourant = maintenant.getFullYear();
+        const annees = new Set([anCourant]);
+        Object.keys(jours).forEach((j) => annees.add(parseInt(j.slice(0, 4), 10)));
+
+        selAn.innerHTML = '<option value="">آخر 12 شهراً</option>' +
+            [...annees].sort((a, b) => b - a).map((a) => `<option value="${a}">${a}</option>`).join('');
+        selMois.innerHTML = '<option value="">كل الأشهر</option>' +
+            MOIS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+
+        const sommeMois = (a, m) => {
+            const pref = `${a}-${pad(m)}-`;
+            let t = 0;
+            for (const k in jours) if (k.startsWith(pref)) t += Number(jours[k]);
+            return Math.round(t * 100) / 100;
+        };
+
+        const dessiner = () => {
+            const an = selAn.value ? parseInt(selAn.value, 10) : null;
+            const mo = selMois.value ? parseInt(selMois.value, 10) : null;
+            let labels = [], values = [];
+
+            if (mo) {
+                const a = an || anCourant;
+                const nbJ = new Date(a, mo, 0).getDate();
+                for (let d = 1; d <= nbJ; d++) {
+                    labels.push(String(d));
+                    values.push(Number(jours[`${a}-${pad(mo)}-${pad(d)}`] || 0));
+                }
+            } else if (an) {
+                MOIS.forEach((nom, i) => { labels.push(nom); values.push(sommeMois(an, i + 1)); });
+            } else {
+                for (let i = 11; i >= 0; i--) {
+                    const d = new Date(anCourant, maintenant.getMonth() - i, 1);
+                    labels.push(`${MOIS[d.getMonth()]} ${d.getFullYear()}`);
+                    values.push(sommeMois(d.getFullYear(), d.getMonth() + 1));
+                }
+            }
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = values;
+            chart.update();
+        };
+
+        selAn.addEventListener('change', dessiner);
+        selMois.addEventListener('change', dessiner);
+        dessiner();
+    }
+
     /* ───── Anneaux ───── */
     document.querySelectorAll('canvas[data-donut]').forEach((canvas) => {
         const labels = json(canvas, 'labels', []);
@@ -63,7 +126,7 @@
         const series = json(canvas, 'series', null);
         const values = json(canvas, 'values', []).map(Number);
         const all = series ? series.flatMap((s) => s.values) : values;
-        if (!labels.length || somme(all) === 0) { vide(canvas); return; }
+        if (!canvas.dataset.evolution && (!labels.length || somme(all) === 0)) { vide(canvas); return; }
 
         const fmt = (v) => nombre(v) + (money ? ' د.م' : '');
         const scaleY = { beginAtZero: true, grid: { color: GRID }, border: { display: false },
@@ -106,7 +169,8 @@
         config.options.responsive = true;
         config.options.maintainAspectRatio = false;
         config.options.interaction = { mode: 'index', intersect: false };
-        new Chart(canvas, config);
+        const chart = new Chart(canvas, config);
+        if (canvas.dataset.evolution) brancherFiltres(canvas, chart);
     });
 })();
 

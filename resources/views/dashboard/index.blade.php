@@ -90,7 +90,7 @@
 <div class="row g-3 mb-3" style="direction: rtl;">
     @include('dashboard._chart', [
         'titre' => 'التطور الشهري للقضايا المفتوحة', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
-        'type' => 'line', 'col' => 'col-12',
+        'type' => 'line', 'col' => 'col-12', 'evolution' => 'dossiers',
         'labels' => $evolutionMois['labels'], 'values' => $evolutionMois['values'],
     ])
 </div>
@@ -144,7 +144,7 @@
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
         'titre' => ' التطور الشهري للإنذارات', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
-        'type' => 'line', 'col' => 'col-12',
+        'type' => 'line', 'col' => 'col-12', 'evolution' => 'avertissements',
         'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
     ])
 </div>
@@ -294,7 +294,7 @@
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
         'titre' => 'التطور الشهري للحالة المالية', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
-        'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money',
+        'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money', 'evolution' => 'finances',
         'labels' => $statsFinancesGraphe['mensuel_labels'], 'values' => $statsFinancesGraphe['mensuel_values'],
     ])
     {{-- الخلاصة المالية --}}
@@ -408,6 +408,9 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>
+    window.dashboardEvolution = {!! json_encode($evolutions, JSON_UNESCAPED_UNICODE) !!};
+</script>
 @vite('resources/js/dashboard.js')
 
 @endpush

@@ -4,7 +4,7 @@
     Variables : $titre, $icone, $couleur, $type (line | bar | grouped), $col
       - line / bar : $labels, $values
       - grouped    : $labels, $series = [['name'=>..., 'values'=>[...]], ...], $couleurs (une par série)
-    Facultatives : $h (hauteur px, 260 par défaut), $format ('money' pour des montants en درهم)
+    Facultatives : $evolution ('dossiers' | 'avertissements' | 'finances' : ajoute les filtres année / mois), $h (hauteur px, 260 par défaut), $format ('money' pour des montants en درهم)
 --}}
 <div class="{{ $col ?? 'col-12' }}">
     <div class="card-modern h-100">
@@ -13,12 +13,19 @@
                 <div class="card-icon-sm ms-2" style="background:{{ $couleur }}1a;color:{{ $couleur }}"><i class="bi {{ $icone }}"></i></div>
                 {{ $titre }}
             </div>
+            @isset($evolution)
+                <div class="d-flex gap-1 ms-auto evo-filters" data-evo-for="{{ $evolution }}">
+                    <select class="form-select form-select-sm evo-year" aria-label="السنة" style="width:auto;font-size:.75rem"></select>
+                    <select class="form-select form-select-sm evo-month" aria-label="الشهر" style="width:auto;font-size:.75rem"></select>
+                </div>
+            @endisset
         </div>
         <div class="card-modern-body">
             <div style="position:relative;height:{{ $h ?? 260 }}px">
                 <canvas data-chart="{{ $type }}"
                         data-color="{{ $couleur }}"
                         data-format="{{ $format ?? '' }}"
+                        @isset($evolution) data-evolution="{{ $evolution }}" @endisset
                         data-labels="{{ json_encode($labels, JSON_UNESCAPED_UNICODE) }}"
                         @isset($series)
                             data-series="{{ json_encode($series, JSON_UNESCAPED_UNICODE) }}"

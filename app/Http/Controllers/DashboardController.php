@@ -313,6 +313,7 @@ class DashboardController extends Controller
         $montantPartiel = 0.0;
         $nbDossiersFin  = 0;
         $mensuel        = [];
+        $financesJours  = [];
 
         foreach ($dossiersAvecJugements as $dossierFin) {
             $jugementValide = $dossierFin->jugementValid;
@@ -329,6 +330,9 @@ class DashboardController extends Controller
             if ($jugementValide->date_jugement) {
                 $mois = $jugementValide->date_jugement->format('Y-m');
                 $mensuel[$mois] = ($mensuel[$mois] ?? 0) + (float) $finance->montant_condamne;
+
+                $jour = $jugementValide->date_jugement->format('Y-m-d');
+                $financesJours[$jour] = round(($financesJours[$jour] ?? 0) + (float) $finance->montant_condamne, 2);
             }
 
             // On répartit le MONTANT TOTAL de la finance (toujours renseigné)
@@ -412,6 +416,14 @@ class DashboardController extends Controller
             'values' => $statsReclamationsParType->pluck('total')->map(fn ($v) => (int) $v)->toArray(),
         ];
 
+        // Séries journalières (jour => total) pour les filtres année / mois des graphes d'évolution :
+        // l'agrégation par mois ou par jour est faite côté navigateur.
+        $evolutions = [
+            'dossiers'       => $this->serieJournaliere(DossierJudiciaire::query(), 'date_ouverture'),
+            'avertissements' => $this->serieJournaliere(Avertissement::query(), 'date_avertissement'),
+            'finances'       => $financesJours,
+        ];
+
         $avertissements = $this->statsAvertissements($moisPrecedentAnnee, $moisPrecedentMois);
         $detail         = $this->donneesDetaillees();
 
@@ -428,7 +440,8 @@ class DashboardController extends Controller
             'resultatsJugements',     
             'statsFinancesGraphe',
             'statsPresenceAvocat',    
-            'reclamationsParType',    
+            'reclamationsParType',
+            'evolutions',    
         ));
 
     }
@@ -548,6 +561,18 @@ class DashboardController extends Controller
     }
 
     /** Nombre de lignes par mois sur les 12 derniers mois (mois sans ligne = 0). */
+    /** Totaux par jour (Y-m-d => nombre), sans limite de période. */
+    private function serieJournaliere(Builder $query, string $colonneDate): array
+    {
+        return $query
+            ->whereNotNull($colonneDate)
+            ->selectRaw("DATE({$colonneDate}) as jour, COUNT(*) as total")
+            ->groupBy('jour')
+            ->pluck('total', 'jour')
+            ->map(fn ($v) => (int) $v)
+            ->toArray();
+    }
+
     private function serieMensuelle(Builder $query, string $colonneDate): array
     {
         $brut = $query
