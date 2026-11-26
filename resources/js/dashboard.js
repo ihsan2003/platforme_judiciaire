@@ -36,25 +36,22 @@
 
     /* ───── Filtre par année des graphes d'évolution ─────
        Données : window.dashboardEvolution[nom] = { 'YYYY-MM-DD': total }.
-       - « آخر 12 شهراً » (défaut) : les 12 derniers mois
-       - une année choisie         : janvier → décembre de cette année */
+       Affiche janvier → décembre ; année par défaut = la dernière année trouvée dans les données. */
     const MOIS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
     const pad = (n) => String(n).padStart(2, '0');
 
     function brancherFiltres(canvas, chart) {
         const jours = (window.dashboardEvolution || {})[canvas.dataset.evolution] || {};
-        const bloc = canvas.closest('.card-modern');
-        const selAn = bloc.querySelector('.evo-year');
-        const periode = bloc.querySelector('.evo-period');
+        const selAn = canvas.closest('.card-modern').querySelector('.evo-year');
         if (!selAn) return;
 
-        const maintenant = new Date();
-        const anCourant = maintenant.getFullYear();
-        const annees = new Set([anCourant]);
+        const annees = new Set();
         Object.keys(jours).forEach((j) => annees.add(parseInt(j.slice(0, 4), 10)));
+        if (!annees.size) annees.add(new Date().getFullYear());
+        const liste = [...annees].sort((a, b) => b - a);
 
-        selAn.innerHTML = '<option value="">آخر 12 شهراً</option>' +
-            [...annees].sort((a, b) => b - a).map((a) => `<option value="${a}">${a}</option>`).join('');
+        selAn.innerHTML = liste.map((a) => `<option value="${a}">${a}</option>`).join('');
+        selAn.value = String(liste[0]); // dernière année trouvée
 
         const sommeMois = (a, m) => {
             const pref = `${a}-${pad(m)}-`;
@@ -64,22 +61,10 @@
         };
 
         const dessiner = () => {
-            const an = selAn.value ? parseInt(selAn.value, 10) : null;
-            const labels = [], values = [];
-
-            if (an) {
-                MOIS.forEach((nom, i) => { labels.push(nom); values.push(sommeMois(an, i + 1)); });
-            } else {
-                for (let i = 11; i >= 0; i--) {
-                    const d = new Date(anCourant, maintenant.getMonth() - i, 1);
-                    labels.push(`${MOIS[d.getMonth()]} ${d.getFullYear()}`);
-                    values.push(sommeMois(d.getFullYear(), d.getMonth() + 1));
-                }
-            }
-            chart.data.labels = labels;
-            chart.data.datasets[0].data = values;
+            const an = parseInt(selAn.value, 10);
+            chart.data.labels = MOIS;
+            chart.data.datasets[0].data = MOIS.map((_, i) => sommeMois(an, i + 1));
             chart.update();
-            if (periode) periode.textContent = '— ' + (an ? 'سنة ' + an : 'آخر 12 شهراً');
         };
 
         selAn.addEventListener('change', dessiner);
