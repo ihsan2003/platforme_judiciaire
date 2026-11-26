@@ -82,7 +82,7 @@
         'titre' => ' توزيع الملفات ,الشكايات والإنذارات حسب نوعية الملف', 'icone' => 'bi-diagram-3', 'couleur' => '#7e22ce',
         'type' => 'grouped', 'col' => 'col-12', 'h' => 300,
         'labels' => $detail['affaire_comparaison']['labels'], 'series' => $detail['affaire_comparaison']['series'],
-        'couleurs' => [$C_DOSS, $C_REC, $C_AVE],
+        'couleurs' => [$C_DOSS, $C_REC, $C_AVE], 'parAnnee' => $detail['affaire_comparaison']['par_annee'],
     ])
 </div>
 
@@ -136,7 +136,15 @@
     @include('dashboard._chart', [
         'titre' => 'الشكايات حسب النوع', 'icone' => 'bi-tags', 'couleur' => $C_REC,
         'type' => 'bar', 'col' => 'col-lg-6', 'h' => 300,
-        'labels' => $reclamationsParType['labels'], 'values' => $reclamationsParType['values'],
+        'labels' => $reclamationsParType['labels'], 'values' => $reclamationsParType['values'], 'parAnnee' => $reclamationsParType['par_annee'],
+    ])
+</div>
+
+<div class="row g-3 mb-4" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'عدد الشكايات المتوصل بها شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_REC,
+        'type' => 'line', 'col' => 'col-12', 'evolution' => 'reclamations',
+        'labels' => [], 'values' => [],
     ])
 </div>
 

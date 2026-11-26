@@ -71,6 +71,26 @@
         dessiner();
     }
 
+    /* ───── Filtre par année des graphes de répartition ─────
+       data-par-annee = { année: valeurs } (barres) ou { année: [valeurs de chaque série] } (groupé).
+       Valeur par défaut « الكل » = totaux d'origine du graphe. */
+    function brancherAnnee(canvas, chart) {
+        const parAnnee = json(canvas, 'parAnnee', {});
+        const sel = canvas.closest('.card-modern').querySelector('.an-year');
+        if (!sel) return;
+        const totaux = chart.data.datasets.map((d) => d.data.slice());
+        const annees = Object.keys(parAnnee).sort((a, b) => b - a);
+
+        sel.innerHTML = '<option value="">الكل</option>' + annees.map((a) => `<option value="${a}">${a}</option>`).join('');
+        sel.addEventListener('change', () => {
+            const donnees = sel.value ? parAnnee[sel.value] : null;
+            chart.data.datasets.forEach((d, i) => {
+                d.data = !donnees ? totaux[i] : (chart.config.type === 'bar' && chart.data.datasets.length === 1 ? donnees : donnees[i]);
+            });
+            chart.update();
+        });
+    }
+
     /* ───── Anneaux ───── */
     document.querySelectorAll('canvas[data-donut]').forEach((canvas) => {
         const labels = json(canvas, 'labels', []);
@@ -145,6 +165,7 @@
         config.options.interaction = { mode: 'index', intersect: false };
         const chart = new Chart(canvas, config);
         if (canvas.dataset.evolution) brancherFiltres(canvas, chart);
+        if (canvas.dataset.parAnnee) brancherAnnee(canvas, chart);
     });
 })();
 

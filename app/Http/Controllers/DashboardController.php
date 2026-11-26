@@ -421,8 +421,23 @@ class DashboardController extends Controller
         $evolutions = [
             'dossiers'       => $this->serieJournaliere(DossierJudiciaire::query(), 'date_ouverture'),
             'avertissements' => $this->serieJournaliere(Avertissement::query(), 'date_avertissement'),
+            'reclamations'   => $this->serieJournaliere(Reclamation::query(), 'date_reception'),
             'finances'       => $financesJours,
         ];
+
+        $parAnneeRec = [];
+        Reclamation::query()
+            ->join('type_reclamations', 'reclamations.id_type_reclamation', '=', 'type_reclamations.id')
+            ->whereNotNull('reclamations.date_reception')
+            ->selectRaw('type_reclamations.type_reclamation as libelle, YEAR(reclamations.date_reception) as annee, COUNT(*) as total')
+            ->groupBy('libelle', 'annee')
+            ->get()
+            ->each(function ($l) use (&$parAnneeRec) { $parAnneeRec[(int) $l->annee][$l->libelle] = (int) $l->total; });
+        krsort($parAnneeRec);
+        $reclamationsParType['par_annee'] = (object) array_map(
+            fn ($parType) => array_map(fn ($lib) => $parType[$lib] ?? 0, $reclamationsParType['labels']),
+            $parAnneeRec
+        );
 
         $avertissements = $this->statsAvertissements($moisPrecedentAnnee, $moisPrecedentMois);
         $detail         = $this->donneesDetaillees();
@@ -522,6 +537,7 @@ class DashboardController extends Controller
 
         $types = TypeAffaire::pluck('affaire', 'id')
             ->map(fn ($libelle, $id) => [
+                'id' => $id,
                 'libelle' => $libelle,
                 'd' => (int) $dossiers->get($id, 0),
                 'r' => (int) $reclamations->get($id, 0),
@@ -531,6 +547,31 @@ class DashboardController extends Controller
             ->sortByDesc(fn ($t) => $t['d'] + $t['r'] + $t['a'])
             ->values();
 
+        // Même répartition, année par année (valeurs alignées sur les libellés ci-dessus) : [année => [[d…], [r…], [a…]]]
+        $parAnnee = function (Builder $q, string $colonneDate) {
+            $res = [];
+            $q->whereNotNull('id_type_affaire')->whereNotNull($colonneDate)
+                ->selectRaw("id_type_affaire, YEAR({$colonneDate}) as annee, COUNT(*) as total")
+                ->groupBy('id_type_affaire', 'annee')
+                ->get()
+                ->each(function ($l) use (&$res) { $res[(int) $l->annee][(int) $l->id_type_affaire] = (int) $l->total; });
+            return $res;
+        };
+        $brut = [
+            0 => $parAnnee(DossierJudiciaire::query(), 'date_ouverture'),
+            1 => $parAnnee(Reclamation::query(), 'date_reception'),
+            2 => $parAnnee(Avertissement::query(), 'date_avertissement'),
+        ];
+        $annees = collect($brut)->flatMap(fn ($x) => array_keys($x))->unique()->sortDesc()->values();
+        $ids = $types->pluck('id')->all();
+        $parAnneeSeries = [];
+        foreach ($annees as $an) {
+            $parAnneeSeries[$an] = array_map(
+                fn ($k) => array_map(fn ($id) => $brut[$k][$an][$id] ?? 0, $ids),
+                [0, 1, 2]
+            );
+        }
+
         return [
             'labels' => $types->pluck('libelle')->all(),
             'series' => [
@@ -538,6 +579,7 @@ class DashboardController extends Controller
                 ['name' => 'الشكايات',  'values' => $types->pluck('r')->all()],
                 ['name' => 'الإنذارات', 'values' => $types->pluck('a')->all()],
             ],
+            'par_annee' => (object) $parAnneeSeries,
         ];
     }
 
