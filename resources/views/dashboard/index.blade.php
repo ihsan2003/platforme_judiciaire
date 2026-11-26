@@ -65,249 +65,96 @@
 
 @include('dashboard._stat_cards', ['cards' => $cartes, 'colClass' => 'col-6 col-md-4 col-xl-2'])
 
-{{-- ══ CHARTS ROW ══ --}}
+@php
+    $C_DOSS = '#0369a1'; $C_REC = '#9d174d'; $C_AVE = '#c2410c'; $C_FIN = '#15803d';
+    $BLUE = '#378ADD'; $GREEN = '#639922'; $AMBER = '#BA7517'; $GRAY = '#888780'; $RED = '#E24B4A';
+    $palette = [$BLUE, $GREEN, $AMBER, $RED, '#7e22ce', '#0e9aa7', '#c2410c', $GRAY, '#d946ef', '#0891b2'];
+
+    $dossHifd  = max(0, $dossiers['total'] - $dossiers['actifs'] - $dossiers['juges']);
+    $pctPour   = $resultatsJugements['total'] > 0 ? round($resultatsJugements['pour'] / $resultatsJugements['total'] * 100) : 0;
+    $degre     = $detail['dossiers_degre'];
+    $reclamant = $detail['reclamations_reclamant'];
+    $titreSection = fn ($t, $i, $c) => '<div class="d-flex align-items-center gap-2 mb-2" style="direction: rtl;">'
+        . '<span class="card-icon-sm" style="background:' . $c . '1a;color:' . $c . '"><i class="bi ' . $i . '"></i></span>'
+        . '<h6 class="fw-bold mb-0">' . $t . '</h6><div class="flex-grow-1 border-top ms-2" style="opacity:.15"></div></div>';
+@endphp
+
+{{-- ══ نظرة شاملة ══ --}}
+{!! $titreSection('نظرة شاملة', 'bi-diagram-3', '#7e22ce') !!}
 <div class="row g-3 mb-4" style="direction: rtl;">
-
-    {{-- التطور الشهري --}}
-    <div class="col-lg-6">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#e0f2fe;color:#0369a1"><i class="bi bi-graph-up"></i></div>
-                    التطور الشهري — القضايا المفتوحة
-                </div>
-            </div>
-            <div class="card-modern-body">
-                <div style="position:relative;height:220px"><canvas id="chartEvo"></canvas></div>
-            </div>
-        </div>
-    </div>
-
-    {{-- الملفات حسب الشعبة --}}
-    <div class="col-lg-6">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#ede9fe;color:#7e22ce"><i class="bi bi-diagram-3"></i></div>
-                    الملفات حسب الشعبة
-                </div>
-            </div>
-            <div class="card-modern-body">
-                <div style="position:relative;height:220px"><canvas id="chartAffaires"></canvas></div>
-            </div>
-        </div>
-    </div>
-
+    @include('dashboard._chart', [
+        'titre' => 'الملفات والشكايات والإنذارات حسب نوعية الملف', 'icone' => 'bi-diagram-3', 'couleur' => '#7e22ce',
+        'type' => 'grouped', 'col' => 'col-12', 'h' => 300,
+        'labels' => $detail['affaire_comparaison']['labels'], 'series' => $detail['affaire_comparaison']['series'],
+        'couleurs' => [$C_DOSS, $C_REC, $C_AVE],
+    ])
 </div>
 
-{{-- ══ DONUTS ROW ══ --}}
+{{-- ══ الملفات القضائية ══ --}}
+{!! $titreSection('الملفات القضائية', 'bi-folder2-open', $C_DOSS) !!}
+<div class="row g-3 mb-3" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'التطور الشهري — القضايا المفتوحة', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
+        'type' => 'line', 'col' => 'col-12',
+        'labels' => $evolutionMois['labels'], 'values' => $evolutionMois['values'],
+    ])
+</div>
 <div class="row g-3 mb-4" style="direction: rtl;">
-
-    {{-- الحالات --}}
-    <div class="col-md-6 col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#ede9fe;color:#7e22ce"><i class="bi bi-pie-chart"></i></div>
-                    التوزيع حسب الحالة
-                </div>
-            </div>
-            <div class="card-modern-body">
-                <div class="donut-wrap" style="height:170px">
-                    <canvas id="chartStatut"></canvas>
-                    <div class="donut-center">
-                        <div class="dc-val">{{ $dossiers['total'] }}</div>
-                        <div class="dc-lab">الإجمالي</div>
-                    </div>
-                </div>
-                <div class="d-flex flex-column gap-2 mt-3">
-                    @foreach([
-                        ['نشطة',$dossiers['actifs'],'#378ADD'],
-                        ['محكومة',$dossiers['juges'],'#639922'],
-                        ['محفوظة',max(0, $dossiers['total']-$dossiers['actifs']-$dossiers['juges']),'#888780'],
-                    ] as [$lbl,$val,$col])
-                    <div class="d-flex align-items-center gap-2" style="font-size:.78rem">
-                        <div class="legend-dot-sm" style="background:{{ $col }}"></div>
-                        <span class="text-muted" style="flex:1; text-align: right;">{{ $lbl }}</span>
-                        <span class="fw-bold">{{ $val }}</span>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- نتائج الأحكام --}}
-    <div class="col-md-6 col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#dcfce7;color:#15803d"><i class="bi bi-feather"></i></div>
-                    نتائج الأحكام
-                </div>
-            </div>
-            <div class="card-modern-body">
-                <div class="donut-wrap" style="height:170px">
-                    <canvas id="chartPourContre"></canvas>
-                    @php $pctPour = $resultatsJugements['total'] > 0 ? round($resultatsJugements['pour']/$resultatsJugements['total']*100) : 0; @endphp
-                    <div class="donut-center">
-                        <div class="dc-val" style="color:#15803d">{{ $pctPour }}%</div>
-                        <div class="dc-lab">الأحكام لصالحنا</div>
-                    </div>
-                </div>
-                <div class="d-flex flex-column gap-2 mt-3">
-                    <div class="d-flex align-items-center gap-2" style="font-size:.78rem">
-                        <div class="legend-dot-sm" style="background:#639922"></div>
-                        <span class="text-muted" style="flex:1; text-align: right;">لصالح المؤسسة (مع)</span>
-                        <span class="fw-bold text-success">{{ $resultatsJugements['pour'] }}</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2" style="font-size:.78rem">
-                        <div class="legend-dot-sm" style="background:#E24B4A"></div>
-                        <span class="text-muted" style="flex:1; text-align: right;">ضد المؤسسة</span>
-                        <span class="fw-bold text-danger">{{ $resultatsJugements['contre'] }}</span>
-                    </div>
-                </div>
-                <div class="pct-bar mt-3">
-                    <div class="pct-fill" style="width:{{ $pctPour }}%;background:#639922"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- الخلاصة المالية --}}
-    <div class="col-md-6 col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#fef3c7;color:#b45309"><i class="bi bi-cash-stack"></i></div>
-                    الخلاصة المالية
-                </div>
-            </div>
-            <div class="card-modern-body">
-                @php
-                    $mTotal   = $statsFinancesGraphe['montant_total'];
-                    $mPaye    = $statsFinancesGraphe['montant_paye'];
-                    $mRestant = $statsFinancesGraphe['montant_restant'];
-                    $mPour    = $statsFinancesGraphe['montant_pour'];
-                    $mContre  = $statsFinancesGraphe['montant_contre'];
-                    $pctPaye  = $mTotal > 0 ? min(100, round($mPaye/$mTotal*100)) : 0;
-                    $fmt = fn($v) => $v >= 1000000
-                        ? number_format($v/1000000,2,',',' ').' م.د'
-                        : number_format($v,0,',',' ').' درهم';
-                @endphp
-
-                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a3a5c;margin-left:4px"></span>إجمالي المحكوم به</span><span class="fin-val-sm">{{ $fmt($mTotal) }}</span></div>
-                <div class="fin-bar"><div class="fin-bar-inner" style="width:100%;background:#1a3a5c"></div></div>
-
-                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#639922;margin-left:4px"></span>المؤدى</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPaye) }}</span></div>
-                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ $pctPaye }}%;background:#639922"></div></div>
-                <div class="mb-2 text-muted" style="font-size:.68rem; text-align: left;">تم تحصيل {{ $pctPaye }}%</div>
-
-                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-left:4px"></span>المتبقي</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mRestant) }}</span></div>
-                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ 100-$pctPaye }}%;background:#ef4444"></div></div>
-
-                <div class="mt-3 pt-3" style="border-top:1px solid var(--border)">
-                    <div class="fin-row mb-1"><span class="fin-label-sm"><i class="bi bi-arrow-up-circle text-success me-1"></i>لصالح المؤسسة</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPour) }}</span></div>
-                    <div class="fin-row"><span class="fin-label-sm"><i class="bi bi-arrow-down-circle text-danger me-1"></i>ضد المؤسسة</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mContre) }}</span></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
+    @include('dashboard._donut', [
+        'titre' => 'التوزيع حسب الحالة', 'icone' => 'bi-pie-chart', 'couleur' => $C_DOSS,
+        'labels' => ['نشطة', 'محكومة', 'محفوظة'], 'values' => [$dossiers['actifs'], $dossiers['juges'], $dossHifd],
+        'colors' => [$BLUE, $GREEN, $GRAY], 'centreVal' => $dossiers['total'], 'centreLab' => 'الإجمالي',
+    ])
+    @include('dashboard._donut', [
+        'titre' => 'الدعاوى حسب درجة التقاضي', 'icone' => 'bi-layers', 'couleur' => $C_DOSS,
+        'labels' => $degre['labels'], 'values' => $degre['values'],
+        'colors' => array_slice($palette, 0, max(1, count($degre['labels']))),
+        'centreVal' => array_sum($degre['values']), 'centreLab' => 'دعوى',
+    ])
+    @include('dashboard._donut', [
+        'titre' => 'نتائج الأحكام', 'icone' => 'bi-feather', 'couleur' => $C_DOSS,
+        'labels' => ['لصالح المؤسسة (مع)', 'ضد المؤسسة'], 'values' => [$resultatsJugements['pour'], $resultatsJugements['contre']],
+        'colors' => [$GREEN, $RED], 'centreVal' => $pctPour . '%', 'centreLab' => 'الأحكام لصالحنا', 'centreColor' => '#15803d',
+    ])
+    @include('dashboard._donut', [
+        'titre' => 'حضور محامي المؤسسة في الجلسات', 'icone' => 'bi-person-check', 'couleur' => $C_DOSS,
+        'labels' => ['حاضر', 'غائب'], 'values' => [$statsPresenceAvocat['present'], $statsPresenceAvocat['absent']],
+        'colors' => [$GREEN, $RED], 'centreVal' => $statsPresenceAvocat['pct_present'] . '%', 'centreLab' => 'نسبة الحضور', 'centreColor' => '#15803d',
+        'note' => '(الجلسات المنعقدة فقط — ' . $statsPresenceAvocat['total'] . ' جلسة)',
+    ])
 </div>
 
-{{-- ══ AVOCAT & RÉCLAMATIONS ROW ══ --}}
+{{-- ══ الشكايات ══ --}}
+{!! $titreSection('الشكايات', 'bi-chat-left-text', $C_REC) !!}
 <div class="row g-3 mb-4" style="direction: rtl;">
-
-    {{-- حضور المحامي في الجلسات --}}
-    <div class="col-md-6 col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#dcfce7;color:#15803d"><i class="bi bi-person-check"></i></div>
-                    حضور محامي المؤسسة في الجلسات                
-                    </div>
-            </div>
-            <div class="card-modern-body">
-                <div class="donut-wrap" style="height:170px">
-                    <canvas id="chartAvocatPresence"></canvas>
-                    <div class="donut-center">
-                        <div class="dc-val" style="color:#15803d">{{ $statsPresenceAvocat['pct_present'] }}%</div>
-                        <div class="dc-lab">نسبة الحضور</div>
-                    </div>
-                </div>
-                <div class="d-flex flex-column gap-2 mt-3">
-                    <div class="d-flex align-items-center gap-2" style="font-size:.78rem">
-                        <div class="legend-dot-sm" style="background:#639922"></div>
-                        <span class="text-muted" style="flex:1; text-align: right;">حاضر</span>
-                        <span class="fw-bold text-success">{{ $statsPresenceAvocat['present'] }}</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2" style="font-size:.78rem">
-                        <div class="legend-dot-sm" style="background:#E24B4A"></div>
-                        <span class="text-muted" style="flex:1; text-align: right;">غائب</span>
-                        <span class="fw-bold text-danger">{{ $statsPresenceAvocat['absent'] }}</span>
-                    </div>
-                </div>
-                <div class="text-muted mt-2" style="font-size:.68rem">
-                    (الجلسات المنعقدة فقط — {{ $statsPresenceAvocat['total'] }} جلسة)
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- الشكايات حسب الحالة --}}
-    <div class="col-md-6 col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#fce7f3;color:#9d174d"><i class="bi bi-chat-left-text"></i></div>
-                    الشكايات حسب الحالة
-                </div>
-            </div>
-            <div class="card-modern-body">
-                <div class="donut-wrap" style="height:170px">
-                    <canvas id="chartReclamationsStatut"></canvas>
-                    <div class="donut-center">
-                        <div class="dc-val">{{ $reclamations['total'] }}</div>
-                        <div class="dc-lab">الإجمالي</div>
-                    </div>
-                </div>
-                <div class="d-flex flex-column gap-2 mt-3">
-                    @foreach([
-                        ['قيد المعالجة',$reclamations['en_cours'],'#BA7517'],
-                        ['تمت المعالجة',$reclamations['traitees'],'#639922'],
-                        ['مغلقة',$reclamations['cloturees'],'#888780'],
-                    ] as [$lbl,$val,$col])
-                    <div class="d-flex align-items-center gap-2" style="font-size:.78rem">
-                        <div class="legend-dot-sm" style="background:{{ $col }}"></div>
-                        <span class="text-muted" style="flex:1; text-align: right;">{{ $lbl }}</span>
-                        <span class="fw-bold">{{ $val }}</span>
-                    </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- الشكايات حسب النوع --}}
-    <div class="col-md-6 col-lg-4">
-        <div class="card-modern h-100">
-            <div class="card-modern-hd">
-                <div class="card-modern-title">
-                    <div class="card-icon-sm ms-2" style="background:#e0f2fe;color:#0369a1"><i class="bi bi-tags"></i></div>
-                    الشكايات حسب النوع
-                </div>
-            </div>
-            <div class="card-modern-body">
-                <div style="position:relative;height:220px"><canvas id="chartReclamationsType"></canvas></div>
-            </div>
-        </div>
-    </div>
-
+    @include('dashboard._donut', [
+        'titre' => 'الشكايات حسب الحالة', 'icone' => 'bi-chat-left-text', 'couleur' => $C_REC,
+        'labels' => ['قيد المعالجة', 'تمت المعالجة', 'مغلقة'],
+        'values' => [$reclamations['en_cours'], $reclamations['traitees'], $reclamations['cloturees']],
+        'colors' => [$AMBER, $GREEN, $GRAY], 'centreVal' => $reclamations['total'], 'centreLab' => 'الإجمالي',
+    ])
+    @include('dashboard._donut', [
+        'titre' => 'الشكايات حسب نوع المشتكي', 'icone' => 'bi-people', 'couleur' => $C_REC,
+        'labels' => $reclamant['labels'], 'values' => $reclamant['values'],
+        'colors' => array_slice($palette, 0, max(1, count($reclamant['labels']))),
+        'centreVal' => array_sum($reclamant['values']), 'centreLab' => 'شكاية',
+    ])
+    @include('dashboard._chart', [
+        'titre' => 'الشكايات حسب النوع', 'icone' => 'bi-tags', 'couleur' => $C_REC,
+        'type' => 'bar', 'col' => 'col-lg-6', 'h' => 300,
+        'labels' => $reclamationsParType['labels'], 'values' => $reclamationsParType['values'],
+    ])
 </div>
 
-{{-- ══ GRAPHES AJOUTÉS : degré, type de réclamant, avertissements par mois, comparaison par type de dossier ══ --}}
-@include('dashboard._detail_charts')
+{{-- ══ الإنذارات ══ --}}
+{!! $titreSection('الإنذارات', 'bi-exclamation-octagon', $C_AVE) !!}
+<div class="row g-3 mb-4" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'الإنذارات شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
+        'type' => 'line', 'col' => 'col-12',
+        'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
+    ])
+</div>
 
 {{-- ══ BOTTOM ROW : AGENDA + ALERTES + DOSSIERS ══ --}}
 <div class="row g-3 mb-4" style="direction: rtl;">
@@ -450,17 +297,54 @@
 
 </div>
 
-{{-- ══ التطور المالي ══ --}}
-<div class="card-modern mb-4" style="direction: rtl;">
-    <div class="card-modern-hd">
-        <div class="card-modern-title">
-            <div class="card-icon-sm ms-2" style="background:#dcfce7;color:#15803d"><i class="bi bi-graph-up-arrow"></i></div>
-            التطور المالي — 12 شهراً الأخيرة
+{{-- ══ المالية ══ --}}
+{!! $titreSection('المالية', 'bi-cash-stack', $C_FIN) !!}
+<div class="row g-3 mb-4" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'التطور المالي — 12 شهراً الأخيرة', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
+        'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money',
+        'labels' => $statsFinancesGraphe['mensuel_labels'], 'values' => $statsFinancesGraphe['mensuel_values'],
+    ])
+    {{-- الخلاصة المالية --}}
+    <div class="col-lg-4">
+        <div class="card-modern h-100">
+            <div class="card-modern-hd">
+                <div class="card-modern-title">
+                    <div class="card-icon-sm ms-2" style="background:#fef3c7;color:#b45309"><i class="bi bi-cash-stack"></i></div>
+                    الخلاصة المالية
+                </div>
+            </div>
+            <div class="card-modern-body">
+                @php
+                    $mTotal   = $statsFinancesGraphe['montant_total'];
+                    $mPaye    = $statsFinancesGraphe['montant_paye'];
+                    $mRestant = $statsFinancesGraphe['montant_restant'];
+                    $mPour    = $statsFinancesGraphe['montant_pour'];
+                    $mContre  = $statsFinancesGraphe['montant_contre'];
+                    $pctPaye  = $mTotal > 0 ? min(100, round($mPaye/$mTotal*100)) : 0;
+                    $fmt = fn($v) => $v >= 1000000
+                        ? number_format($v/1000000,2,',',' ').' م.د'
+                        : number_format($v,0,',',' ').' درهم';
+                @endphp
+
+                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1a3a5c;margin-left:4px"></span>إجمالي المحكوم به</span><span class="fin-val-sm">{{ $fmt($mTotal) }}</span></div>
+                <div class="fin-bar"><div class="fin-bar-inner" style="width:100%;background:#1a3a5c"></div></div>
+
+                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#639922;margin-left:4px"></span>المؤدى</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPaye) }}</span></div>
+                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ $pctPaye }}%;background:#639922"></div></div>
+                <div class="mb-2 text-muted" style="font-size:.68rem; text-align: left;">تم تحصيل {{ $pctPaye }}%</div>
+
+                <div class="fin-row"><span class="fin-label-sm"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-left:4px"></span>المتبقي</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mRestant) }}</span></div>
+                <div class="fin-bar"><div class="fin-bar-inner" style="width:{{ 100-$pctPaye }}%;background:#ef4444"></div></div>
+
+                <div class="mt-3 pt-3" style="border-top:1px solid var(--border)">
+                    <div class="fin-row mb-1"><span class="fin-label-sm"><i class="bi bi-arrow-up-circle text-success me-1"></i>لصالح المؤسسة</span><span class="fin-val-sm" style="color:#15803d">{{ $fmt($mPour) }}</span></div>
+                    <div class="fin-row"><span class="fin-label-sm"><i class="bi bi-arrow-down-circle text-danger me-1"></i>ضد المؤسسة</span><span class="fin-val-sm" style="color:#dc2626">{{ $fmt($mContre) }}</span></div>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="card-modern-body">
-        <div style="position:relative;height:260px"><canvas id="chartFinancesMensuel"></canvas></div>
-    </div>
+
 </div>
 
 <div class="card-modern mb-4">
@@ -532,29 +416,6 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
-<script>
-    window.dashboardChartData = {
-        evoLabels: {!! json_encode($evolutionMois['labels'] ?? []) !!},
-        evoVals:   {!! json_encode($evolutionMois['values'] ?? []) !!},
-        affLabels: {!! json_encode($dossiersParAffaire['labels']) !!},
-        affVals:   {!! json_encode($dossiersParAffaire['values']) !!},
-        finLabels: {!! json_encode($statsFinancesGraphe['mensuel_labels']) !!},
-        finVals:   {!! json_encode($statsFinancesGraphe['mensuel_values']) !!},
-        dossActifs: {{ $dossiers['actifs'] }},
-        dossJuges:  {{ $dossiers['juges'] }},
-        dossTotal:  {{ $dossiers['total'] }},
-        pourVal:    {{ $resultatsJugements['pour'] }},
-        contreVal:  {{ $resultatsJugements['contre'] }},
-        avocatPresentVal: {{ $statsPresenceAvocat['present'] }},
-        avocatAbsentVal:  {{ $statsPresenceAvocat['absent'] }},
-        reclamEnCoursVal:  {{ $reclamations['en_cours'] }},
-        reclamTraiteesVal: {{ $reclamations['traitees'] }},
-        reclamClotureesVal:{{ $reclamations['cloturees'] }},
-        reclamTypeLabels: {!! json_encode($reclamationsParType['labels']) !!},
-        reclamTypeVals:   {!! json_encode($reclamationsParType['values']) !!},
-    };
-    window.dashboardDetail = {!! json_encode($detail, JSON_UNESCAPED_UNICODE) !!};
-</script>
 @vite('resources/js/dashboard.js')
 
 @endpush

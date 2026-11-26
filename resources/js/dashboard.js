@@ -1,322 +1,112 @@
+/* Graphes du tableau de bord — un seul moteur, un seul style.
+   - canvas[data-donut]  : anneaux (même découpe, mêmes couleurs, légende HTML dans la carte)
+   - canvas[data-chart]  : line | bar (vertical) | grouped (barres groupées)
+   Les données viennent des attributs data-* posés par les partials _donut / _chart. */
 (function () {
-    const data = window.dashboardChartData;
-    if (!data || typeof Chart === 'undefined') return;
+    if (typeof Chart === 'undefined') return;
 
-    const BLUE  = '#378ADD';
-    const GREEN = '#639922';
-    const AMBER = '#BA7517';
-    const GRAY  = '#888780';
-    const RED   = '#E24B4A';
+    Chart.defaults.font.family = "'Segoe UI', Tahoma, Arial, sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#6b7280';
 
-    const { evoLabels, evoVals, affLabels, affVals, finLabels, finVals,
-            dossActifs, dossJuges, dossTotal, pourVal, contreVal,
-            avocatPresentVal, avocatAbsentVal,
-            reclamEnCoursVal, reclamTraiteesVal, reclamClotureesVal,
-            reclamTypeLabels, reclamTypeVals } = data;
-
-    const dossHifd = Math.max(0, dossTotal - dossActifs - dossJuges);
-
-    const defaults = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+    const GRID = 'rgba(0,0,0,0.05)';
+    const json = (el, k, d) => { try { return JSON.parse(el.dataset[k]); } catch (e) { return d; } };
+    const somme = (a) => a.reduce((x, y) => x + (Number(y) || 0), 0);
+    const hex2rgba = (h, a) => {
+        const n = parseInt(h.replace('#', ''), 16);
+        return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
     };
+    const vide = (el) => {
+        el.parentElement.innerHTML =
+            '<div class="d-flex h-100 align-items-center justify-content-center text-muted small">لا توجد بيانات</div>';
+    };
+    /* coupe une étiquette longue en lignes de ~14 caractères (axe vertical) */
+    const envelopper = (txt, max = 14) => {
+        const mots = String(txt).split(' '), lignes = [];
+        let cur = '';
+        mots.forEach((m) => {
+            if ((cur + ' ' + m).trim().length > max && cur) { lignes.push(cur); cur = m; }
+            else cur = (cur + ' ' + m).trim();
+        });
+        if (cur) lignes.push(cur);
+        return lignes;
+    };
+    const tooltip = { rtl: true, textDirection: 'rtl', padding: 10, cornerRadius: 8, boxPadding: 4 };
+    const nombre = (v) => Number(v).toLocaleString('en-US');
 
-    /* Configuration globale Chart.js pour RTL */
-    Chart.defaults.rtl = true;
+    /* ───── Anneaux ───── */
+    document.querySelectorAll('canvas[data-donut]').forEach((canvas) => {
+        const labels = json(canvas, 'labels', []);
+        const values = json(canvas, 'values', []).map(Number);
+        const colors = json(canvas, 'colors', []);
+        if (!labels.length || somme(values) === 0) { vide(canvas); return; }
 
-    /* Évolution mensuelle dossiers */
-    new Chart(document.getElementById('chartEvo'), {
-        type: 'line',
-        data: {
-            labels: evoLabels,
-            datasets: [{
-                data: evoVals,
-                borderColor: BLUE,
-                backgroundColor: 'rgba(55,138,221,0.08)',
-                borderWidth: 2,
-                pointRadius: 3,
-                pointBackgroundColor: BLUE,
-                fill: true,
-                tension: .35,
-            }]
-        },
-        options: {
-            ...defaults,
-            scales: {
-                x: { ticks: { font: { size: 10 }, maxRotation: 30 }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: 'rgba(0,0,0,0.04)' } }
-            }
-        }
-    });
-
-    /* Dossiers par type d'affaire */
-    new Chart(document.getElementById('chartAffaires'), {
-        type: 'bar',
-        data: {
-            labels: affLabels,
-            datasets: [{
-                data: affVals,
-                backgroundColor: BLUE,
-                borderRadius: 6,
-                borderSkipped: false,
-            }]
-        },
-        options: {
-            ...defaults,
-            scales: {
-                x: { ticks: { font: { size: 10 } }, grid: { display: false } },
-                y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: 'rgba(0,0,0,0.04)' } }
-            }
-        }
-    });
-
-    /* Donut statuts */
-    new Chart(document.getElementById('chartStatut'), {
-        type: 'doughnut',
-        data: {
-            labels: ['نشطة', 'محكومة', 'محفوظة'],
-            datasets: [{
-                data: [dossActifs, dossJuges, dossHifd],
-                backgroundColor: [BLUE, GREEN, GRAY],
-                borderWidth: 0,
-                hoverOffset: 5,
-            }]
-        },
-        options: {
-            cutout: '72%',
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-        }
-    });
-
-    /* Donut pour/contre */
-    new Chart(document.getElementById('chartPourContre'), {
-        type: 'doughnut',
-        data: {
-            labels: ['لصالح المؤسسة (مع)', 'ضد المؤسسة'],
-            datasets: [{
-                data: [pourVal, contreVal],
-                backgroundColor: [GREEN, RED],
-                borderWidth: 0,
-                hoverOffset: 5,
-            }]
-        },
-        options: {
-            cutout: '72%',
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-        }
-    });
-
-    /* Donut présence de l'avocat dans les audiences */
-    new Chart(document.getElementById('chartAvocatPresence'), {
-        type: 'doughnut',
-        data: {
-            labels: ['حاضر', 'غائب'],
-            datasets: [{
-                data: [avocatPresentVal, avocatAbsentVal],
-                backgroundColor: [GREEN, RED],
-                borderWidth: 0,
-                hoverOffset: 5,
-            }]
-        },
-        options: {
-            cutout: '72%',
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-        }
-    });
-
-    /* Donut réclamations par statut */
-    new Chart(document.getElementById('chartReclamationsStatut'), {
-        type: 'doughnut',
-        data: {
-            labels: ['قيد المعالجة', 'تمت المعالجة', 'مغلقة'],
-            datasets: [{
-                data: [reclamEnCoursVal, reclamTraiteesVal, reclamClotureesVal],
-                backgroundColor: [AMBER, GREEN, GRAY],
-                borderWidth: 0,
-                hoverOffset: 5,
-            }]
-        },
-        options: {
-            cutout: '72%',
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-        }
-    });
-
-    /* Réclamations par type */
-    new Chart(document.getElementById('chartReclamationsType'), {
-        type: 'bar',
-        data: {
-            labels: reclamTypeLabels,
-            datasets: [{
-                data: reclamTypeVals,
-                backgroundColor: BLUE,
-                borderRadius: 6,
-                borderSkipped: false,
-            }]
-        },
-        options: {
-            ...defaults,
-            indexAxis: 'y',
-            scales: {
-                x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: 'rgba(0,0,0,0.04)' } },
-                y: { ticks: { font: { size: 10 } }, grid: { display: false } }
-            }
-        }
-    });
-
-    /* Évolution financière mensuelle */
-    new Chart(document.getElementById('chartFinancesMensuel'), {
-        type: 'line',
-        data: {
-            labels: finLabels,
-            datasets: [{
-                data: finVals,
-                borderColor: GREEN,
-                backgroundColor: 'rgba(99,153,34,0.08)',
-                borderWidth: 2,
-                pointRadius: 3,
-                pointBackgroundColor: GREEN,
-                fill: true,
-                tension: .35,
-            }]
-        },
-        options: {
-            ...defaults,
-            scales: {
-                x: { ticks: { font: { size: 10 }, maxRotation: 30 }, grid: { display: false } },
-                y: {
-                    beginAtZero: true,
-                    ticks: {
-                        font: { size: 10 },
-                        callback: v => v >= 1000000 ? (v / 1000000).toFixed(1) + 'M' : (v >= 1000 ? (v / 1000).toFixed(0) + 'K' : v)
-                    },
-                    grid: { color: 'rgba(0,0,0,0.04)' }
-                }
-            },
-            plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: { label: c => ` ${Number(c.raw).toLocaleString('fr-MA')} درهم` } }
-            }
-        }
-    });
-})();
-
-/* Graphes détaillés : générés à partir de <canvas data-detail data-type> et window.dashboardDetail */
-(function () {
-    const detail = window.dashboardDetail;
-    if (!detail || typeof Chart === 'undefined') return;
-
-    const PALETTE = ['#378ADD', '#639922', '#BA7517', '#E24B4A', '#7e22ce', '#0e9aa7', '#c2410c', '#888780', '#d946ef', '#0891b2'];
-    const grid = { color: 'rgba(0,0,0,0.04)' };
-
-    document.querySelectorAll('canvas[data-detail]').forEach((canvas) => {
-        const serie = detail[canvas.dataset.detail];
-        const type = canvas.dataset.type;
-        const couleur = canvas.dataset.color || '#378ADD';
-        const valeurs = serie ? (serie.series ? serie.series.flatMap((x) => x.values) : serie.values) : [];
-        const total = valeurs.reduce((a, b) => a + b, 0);
-
-        if (!serie || !serie.labels.length || total === 0) {
-            canvas.parentElement.innerHTML =
-                '<div class="d-flex h-100 align-items-center justify-content-center text-muted small">لا توجد بيانات</div>';
-            return;
-        }
-
-        const base = { responsive: true, maintainAspectRatio: false };
-
-        if (type === 'doughnut') {
-            new Chart(canvas, {
-                type: 'doughnut',
-                data: {
-                    labels: serie.labels,
-                    datasets: [{
-                        data: serie.values,
-                        backgroundColor: serie.labels.map((_, i) => PALETTE[i % PALETTE.length]),
-                        borderWidth: 0,
-                        hoverOffset: 5,
-                    }],
-                },
-                options: {
-                    ...base,
-                    cutout: '62%',
-                    plugins: {
-                        legend: { display: true, position: 'bottom', rtl: true, labels: { boxWidth: 10, font: { size: 11 } } },
-                        tooltip: {
-                            callbacks: {
-                                label: (c) => ` ${c.label} : ${c.raw} (${Math.round(c.raw / total * 100)}%)`,
-                            },
-                        },
-                    },
-                },
-            });
-            return;
-        }
-
-        if (type === 'grouped') {
-            const couleurs = ['#0369a1', '#9d174d', '#c2410c'];
-            new Chart(canvas, {
-                type: 'bar',
-                data: {
-                    labels: serie.labels,
-                    datasets: serie.series.map((x, i) => ({
-                        label: x.name,
-                        data: x.values,
-                        backgroundColor: couleurs[i % couleurs.length],
-                        borderRadius: 6,
-                        borderSkipped: false,
-                    })),
-                },
-                options: {
-                    ...base,
-                    plugins: { legend: { display: true, position: 'bottom', rtl: true, labels: { boxWidth: 10, font: { size: 11 } } } },
-                    scales: {
-                        x: { ticks: { font: { size: 10 } }, grid: { display: false } },
-                        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid },
-                    },
-                },
-            });
-            return;
-        }
-
-        const horizontal = type === 'hbar';
-        const isLine = type === 'line';
         new Chart(canvas, {
-            type: isLine ? 'line' : 'bar',
-            data: {
-                labels: serie.labels,
-                datasets: [{
-                    data: serie.values,
-                    borderColor: couleur,
-                    backgroundColor: isLine ? couleur + '14' : couleur,
-                    borderWidth: isLine ? 2 : 0,
-                    pointRadius: isLine ? 3 : 0,
-                    pointBackgroundColor: couleur,
-                    fill: isLine,
-                    tension: .35,
-                    borderRadius: isLine ? 0 : 6,
-                    borderSkipped: false,
-                }],
-            },
+            type: 'doughnut',
+            data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 4 }] },
             options: {
-                ...base,
-                indexAxis: horizontal ? 'y' : 'x',
-                plugins: { legend: { display: false } },
-                scales: horizontal
-                    ? {
-                        x: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid },
-                        y: { ticks: { font: { size: 10 } }, grid: { display: false } },
-                    }
-                    : {
-                        x: { ticks: { font: { size: 10 }, maxRotation: 30 }, grid: { display: false } },
-                        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid },
-                    },
+                responsive: true, maintainAspectRatio: false, cutout: '68%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { ...tooltip, callbacks: { label: (c) => ` ${c.label} : ${nombre(c.parsed)} (${Math.round(c.parsed / somme(values) * 100)}%)` } },
+                },
             },
         });
+    });
+
+    /* ───── Courbes / barres ───── */
+    document.querySelectorAll('canvas[data-chart]').forEach((canvas) => {
+        const type = canvas.dataset.chart;
+        const couleur = canvas.dataset.color || '#378ADD';
+        const money = canvas.dataset.format === 'money';
+        const labels = json(canvas, 'labels', []);
+        const series = json(canvas, 'series', null);
+        const values = json(canvas, 'values', []).map(Number);
+        const all = series ? series.flatMap((s) => s.values) : values;
+        if (!labels.length || somme(all) === 0) { vide(canvas); return; }
+
+        const fmt = (v) => nombre(v) + (money ? ' د.م' : '');
+        const scaleY = { beginAtZero: true, grid: { color: GRID }, border: { display: false },
+            ticks: { precision: 0, callback: (v) => (money && v >= 1000 ? nombre(v / 1000) + 'k' : nombre(v)) } };
+        const scaleX = { grid: { display: false }, border: { display: false } };
+        let config;
+
+        if (type === 'line') {
+            config = {
+                type: 'line',
+                data: { labels, datasets: [{ data: values, borderColor: couleur, backgroundColor: hex2rgba(couleur, 0.12),
+                    fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 5,
+                    pointBackgroundColor: '#fff', pointBorderColor: couleur, pointBorderWidth: 2 }] },
+                options: { scales: { x: scaleX, y: scaleY },
+                    plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: { label: (c) => ' ' + fmt(c.parsed.y) } } } },
+            };
+        } else if (type === 'bar') {
+            /* barres verticales, étiquettes longues sur plusieurs lignes */
+            config = {
+                type: 'bar',
+                data: { labels: labels.map((l) => envelopper(l)), datasets: [{ data: values, backgroundColor: hex2rgba(couleur, 0.85),
+                    hoverBackgroundColor: couleur, borderRadius: 6, maxBarThickness: 44 }] },
+                options: { indexAxis: 'x', scales: { x: { ...scaleX, ticks: { maxRotation: 0, autoSkip: false } }, y: scaleY },
+                    plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: {
+                        title: (c) => labels[c[0].dataIndex], label: (c) => ' ' + fmt(c.parsed.y) } } } },
+            };
+        } else { /* grouped */
+            const couls = json(canvas, 'colors', []);
+            config = {
+                type: 'bar',
+                data: { labels: labels.map((l) => envelopper(l, 16)), datasets: series.map((s, i) => ({
+                    label: s.name, data: s.values, backgroundColor: hex2rgba(couls[i] || couleur, 0.85),
+                    hoverBackgroundColor: couls[i] || couleur, borderRadius: 5, maxBarThickness: 28 })) },
+                options: { scales: { x: { ...scaleX, ticks: { maxRotation: 0, autoSkip: false } }, y: scaleY },
+                    plugins: { legend: { position: 'top', rtl: true, labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, padding: 16 } },
+                        tooltip: { ...tooltip, callbacks: { title: (c) => labels[c[0].dataIndex] } } } },
+            };
+        }
+
+        config.options.responsive = true;
+        config.options.maintainAspectRatio = false;
+        config.options.interaction = { mode: 'index', intersect: false };
+        new Chart(canvas, config);
     });
 })();
 
