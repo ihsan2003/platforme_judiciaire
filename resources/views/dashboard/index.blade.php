@@ -89,7 +89,7 @@
 {{-- ══ الملفات القضائية ══ --}}
 <div class="row g-3 mb-3" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => 'التطور الشهري للقضايا المفتوحة', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
+        'titre' => 'عدد الملفات المفتوحة شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
         'type' => 'line', 'col' => 'col-12', 'evolution' => 'dossiers',
         'labels' => $evolutionMois['labels'], 'values' => $evolutionMois['values'],
     ])
@@ -143,7 +143,7 @@
 {{-- ══ الإنذارات ══ --}}
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => ' التطور الشهري للإنذارات', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
+        'titre' => 'عدد الإنذارات شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
         'type' => 'line', 'col' => 'col-12', 'evolution' => 'avertissements',
         'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
     ])
@@ -293,7 +293,7 @@
 {{-- ══ المالية ══ --}}
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => 'التطور الشهري للحالة المالية', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
+        'titre' => 'المبالغ المحكوم بها شهرياً (بالدرهم)', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
         'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money', 'evolution' => 'finances',
         'labels' => $statsFinancesGraphe['mensuel_labels'], 'values' => $statsFinancesGraphe['mensuel_values'],
     ])

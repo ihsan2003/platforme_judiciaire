@@ -12,11 +12,11 @@
             <div class="card-modern-title">
                 <div class="card-icon-sm ms-2" style="background:{{ $couleur }}1a;color:{{ $couleur }}"><i class="bi {{ $icone }}"></i></div>
                 {{ $titre }}
+                @isset($evolution)<span class="text-muted fw-normal evo-period" style="font-size:.75rem"></span>@endisset
             </div>
             @isset($evolution)
                 <div class="d-flex gap-1 ms-auto evo-filters" data-evo-for="{{ $evolution }}">
                     <select class="form-select form-select-sm evo-year" aria-label="السنة" style="width:auto;font-size:.75rem"></select>
-                    <select class="form-select form-select-sm evo-month" aria-label="الشهر" style="width:auto;font-size:.75rem"></select>
                 </div>
             @endisset
         </div>

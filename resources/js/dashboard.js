@@ -34,11 +34,10 @@
     const tooltip = { rtl: true, textDirection: 'rtl', padding: 10, cornerRadius: 8, boxPadding: 4 };
     const nombre = (v) => Number(v).toLocaleString('en-US');
 
-    /* ───── Filtres année / mois des graphes d'évolution ─────
+    /* ───── Filtre par année des graphes d'évolution ─────
        Données : window.dashboardEvolution[nom] = { 'YYYY-MM-DD': total }.
-       - année « آخر 12 شهراً » + mois « كل الأشهر » : 12 derniers mois (affichage d'origine)
-       - année choisie, tous les mois               : janvier → décembre de cette année
-       - un mois choisi (année courante si aucune)  : une barre par jour du mois */
+       - « آخر 12 شهراً » (défaut) : les 12 derniers mois
+       - une année choisie         : janvier → décembre de cette année */
     const MOIS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
     const pad = (n) => String(n).padStart(2, '0');
 
@@ -46,8 +45,8 @@
         const jours = (window.dashboardEvolution || {})[canvas.dataset.evolution] || {};
         const bloc = canvas.closest('.card-modern');
         const selAn = bloc.querySelector('.evo-year');
-        const selMois = bloc.querySelector('.evo-month');
-        if (!selAn || !selMois) return;
+        const periode = bloc.querySelector('.evo-period');
+        if (!selAn) return;
 
         const maintenant = new Date();
         const anCourant = maintenant.getFullYear();
@@ -56,8 +55,6 @@
 
         selAn.innerHTML = '<option value="">آخر 12 شهراً</option>' +
             [...annees].sort((a, b) => b - a).map((a) => `<option value="${a}">${a}</option>`).join('');
-        selMois.innerHTML = '<option value="">كل الأشهر</option>' +
-            MOIS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
 
         const sommeMois = (a, m) => {
             const pref = `${a}-${pad(m)}-`;
@@ -68,17 +65,9 @@
 
         const dessiner = () => {
             const an = selAn.value ? parseInt(selAn.value, 10) : null;
-            const mo = selMois.value ? parseInt(selMois.value, 10) : null;
-            let labels = [], values = [];
+            const labels = [], values = [];
 
-            if (mo) {
-                const a = an || anCourant;
-                const nbJ = new Date(a, mo, 0).getDate();
-                for (let d = 1; d <= nbJ; d++) {
-                    labels.push(String(d));
-                    values.push(Number(jours[`${a}-${pad(mo)}-${pad(d)}`] || 0));
-                }
-            } else if (an) {
+            if (an) {
                 MOIS.forEach((nom, i) => { labels.push(nom); values.push(sommeMois(an, i + 1)); });
             } else {
                 for (let i = 11; i >= 0; i--) {
@@ -90,10 +79,10 @@
             chart.data.labels = labels;
             chart.data.datasets[0].data = values;
             chart.update();
+            if (periode) periode.textContent = '— ' + (an ? 'سنة ' + an : 'آخر 12 شهراً');
         };
 
         selAn.addEventListener('change', dessiner);
-        selMois.addEventListener('change', dessiner);
         dessiner();
     }
 
