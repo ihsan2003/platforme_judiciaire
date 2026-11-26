@@ -74,16 +74,12 @@
     $pctPour   = $resultatsJugements['total'] > 0 ? round($resultatsJugements['pour'] / $resultatsJugements['total'] * 100) : 0;
     $degre     = $detail['dossiers_degre'];
     $reclamant = $detail['reclamations_reclamant'];
-    $titreSection = fn ($t, $i, $c) => '<div class="d-flex align-items-center gap-2 mb-2" style="direction: rtl;">'
-        . '<span class="card-icon-sm" style="background:' . $c . '1a;color:' . $c . '"><i class="bi ' . $i . '"></i></span>'
-        . '<h6 class="fw-bold mb-0">' . $t . '</h6><div class="flex-grow-1 border-top ms-2" style="opacity:.15"></div></div>';
-@endphp
+   @endphp
 
-{{-- ══ نظرة شاملة ══ --}}
-{!! $titreSection('نظرة شاملة', 'bi-diagram-3', '#7e22ce') !!}
+
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => 'الملفات والشكايات والإنذارات حسب نوعية الملف', 'icone' => 'bi-diagram-3', 'couleur' => '#7e22ce',
+        'titre' => ' توزيع الملفات ,الشكايات والإنذارات حسب نوعية الملف', 'icone' => 'bi-diagram-3', 'couleur' => '#7e22ce',
         'type' => 'grouped', 'col' => 'col-12', 'h' => 300,
         'labels' => $detail['affaire_comparaison']['labels'], 'series' => $detail['affaire_comparaison']['series'],
         'couleurs' => [$C_DOSS, $C_REC, $C_AVE],
@@ -91,10 +87,9 @@
 </div>
 
 {{-- ══ الملفات القضائية ══ --}}
-{!! $titreSection('الملفات القضائية', 'bi-folder2-open', $C_DOSS) !!}
 <div class="row g-3 mb-3" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => 'التطور الشهري — القضايا المفتوحة', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
+        'titre' => 'التطور الشهري للقضايا المفتوحة', 'icone' => 'bi-graph-up', 'couleur' => $C_DOSS,
         'type' => 'line', 'col' => 'col-12',
         'labels' => $evolutionMois['labels'], 'values' => $evolutionMois['values'],
     ])
@@ -106,26 +101,25 @@
         'colors' => [$BLUE, $GREEN, $GRAY], 'centreVal' => $dossiers['total'], 'centreLab' => 'الإجمالي',
     ])
     @include('dashboard._donut', [
-        'titre' => 'الدعاوى حسب درجة التقاضي', 'icone' => 'bi-layers', 'couleur' => $C_DOSS,
+        'titre' => 'الملفات حسب درجة التقاضي', 'icone' => 'bi-layers', 'couleur' => $C_DOSS,
         'labels' => $degre['labels'], 'values' => $degre['values'],
         'colors' => array_slice($palette, 0, max(1, count($degre['labels']))),
-        'centreVal' => array_sum($degre['values']), 'centreLab' => 'دعوى',
+        'centreVal' => array_sum($degre['values']), 'centreLab' => 'ملف',
     ])
     @include('dashboard._donut', [
         'titre' => 'نتائج الأحكام', 'icone' => 'bi-feather', 'couleur' => $C_DOSS,
         'labels' => ['لصالح المؤسسة (مع)', 'ضد المؤسسة'], 'values' => [$resultatsJugements['pour'], $resultatsJugements['contre']],
-        'colors' => [$GREEN, $RED], 'centreVal' => $pctPour . '%', 'centreLab' => 'الأحكام لصالحنا', 'centreColor' => '#15803d',
+        'colors' => [$GREEN, $RED], 'centreVal' => $pctPour . '%', 'centreLab' => 'لصالح المؤسسة',
     ])
     @include('dashboard._donut', [
         'titre' => 'حضور محامي المؤسسة في الجلسات', 'icone' => 'bi-person-check', 'couleur' => $C_DOSS,
         'labels' => ['حاضر', 'غائب'], 'values' => [$statsPresenceAvocat['present'], $statsPresenceAvocat['absent']],
-        'colors' => [$GREEN, $RED], 'centreVal' => $statsPresenceAvocat['pct_present'] . '%', 'centreLab' => 'نسبة الحضور', 'centreColor' => '#15803d',
+        'colors' => [$GREEN, $RED], 'centreVal' => $statsPresenceAvocat['pct_present'] . '%', 'centreLab' => 'نسبة الحضور',
         'note' => '(الجلسات المنعقدة فقط — ' . $statsPresenceAvocat['total'] . ' جلسة)',
     ])
 </div>
 
 {{-- ══ الشكايات ══ --}}
-{!! $titreSection('الشكايات', 'bi-chat-left-text', $C_REC) !!}
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._donut', [
         'titre' => 'الشكايات حسب الحالة', 'icone' => 'bi-chat-left-text', 'couleur' => $C_REC,
@@ -147,10 +141,9 @@
 </div>
 
 {{-- ══ الإنذارات ══ --}}
-{!! $titreSection('الإنذارات', 'bi-exclamation-octagon', $C_AVE) !!}
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => 'الإنذارات شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
+        'titre' => ' التطور الشهري للإنذارات', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
         'type' => 'line', 'col' => 'col-12',
         'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
     ])
@@ -298,10 +291,9 @@
 </div>
 
 {{-- ══ المالية ══ --}}
-{!! $titreSection('المالية', 'bi-cash-stack', $C_FIN) !!}
 <div class="row g-3 mb-4" style="direction: rtl;">
     @include('dashboard._chart', [
-        'titre' => 'التطور المالي — 12 شهراً الأخيرة', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
+        'titre' => 'التطور الشهري للحالة المالية', 'icone' => 'bi-graph-up-arrow', 'couleur' => $C_FIN,
         'type' => 'line', 'col' => 'col-lg-8', 'format' => 'money',
         'labels' => $statsFinancesGraphe['mensuel_labels'], 'values' => $statsFinancesGraphe['mensuel_values'],
     ])
