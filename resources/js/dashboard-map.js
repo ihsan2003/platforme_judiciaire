@@ -9,8 +9,14 @@
     const GEOJSON   = "/geojson/regions.json";
     const GEO_KEY   = "name";           // propriété dans le GeoJSON
     const DB_KEY    = "nom_region";     // clé dans la réponse API
-    const TOTAL_KEY = "total_dossiers"; // clé du count
     const TRIB_KEY  = "total_tribunaux";
+    // Indicateurs affichables sur la carte (boutons #map-metric)
+    const METRICS = {
+        total_dossiers:       { label: 'الملفات',   from: '#e9c46a', to: '#1a3a5c', tip: '#e9c46a' },
+        total_reclamations:   { label: 'الشكايات',  from: '#f9c6dc', to: '#9d174d', tip: '#f9a8d4' },
+        total_avertissements: { label: 'الإنذارات', from: '#fed7aa', to: '#c2410c', tip: '#fdba74' },
+    };
+    let TOTAL_KEY = 'total_dossiers'; // indicateur courant
 
     // ── Fonction de normalisation des noms de régions ──────────────────────────
     function normalizeRegionName(name) {
@@ -54,23 +60,25 @@
         console.log('✓ Données API reçues:', apiData.length, 'régions');
         console.log('✓ Noms API normalisés:', Array.from(counts.keys()));
 
-        const max = d3.max(apiData, d => +d[TOTAL_KEY]) || 1;
-
-        // Palette de couleur — dégradé doré → bleu-nuit, cohérent avec le thème
-        // du tableau de bord (--accent: #c8a84b, --primary: #1a3a5c).
-        const colorScale = d3.scaleSequential()
-            .domain([0, max])
-            .interpolator(d3.interpolateRgb('#e9c46a', '#1a3a5c'));
-
         const noDataColor = '#e2e8f0';
+        const fmt = (v) => Number(v || 0).toLocaleString('ar-MA');
+        const rowOf = (feature) => counts.get(normalizeRegionName(feature.properties[GEO_KEY]?.trim()));
+
+        // Échelle de couleur de l'indicateur courant (dégradé propre à chaque indicateur)
+        let max = 1;
+        let colorScale = () => noDataColor;
+        function majEchelle() {
+            const m = METRICS[TOTAL_KEY];
+            max = d3.max(apiData, d => +d[TOTAL_KEY]) || 1;
+            colorScale = d3.scaleSequential().domain([0, max]).interpolator(d3.interpolateRgb(m.from, m.to));
+        }
+        majEchelle();
 
         // ── Projection ───────────────────────────────────────────────────────
         const W = wrapper.clientWidth;
         const H = wrapper.clientHeight;
 
-        const projection = d3.geoMercator()
-            .fitSize([W - 20, H - 20], geoData);
-
+        const projection = d3.geoMercator().fitSize([W - 20, H - 20], geoData);
         const pathGen = d3.geoPath().projection(projection);
 
         const svg = d3.select(svgEl)
@@ -78,31 +86,22 @@
             .attr('preserveAspectRatio', 'xMidYMid meet');
 
         // ── Dessin des régions ────────────────────────────────────────────────
-        svg.selectAll('path')
+        const regions = svg.selectAll('path')
             .data(geoData.features)
             .join('path')
             .attr('d', pathGen)
-            .attr('fill', d => {
-                const geoName = d.properties[GEO_KEY]?.trim();
-                const normalizedGeoName = normalizeRegionName(geoName);
-                const row = counts.get(normalizedGeoName);
-
-                if (!row) {
-                    console.warn('⚠ Pas de match pour:', geoName, '(normalisé:', normalizedGeoName + ')');
-                }
-
-                return row ? colorScale(+row[TOTAL_KEY]) : noDataColor;
-            })
             .attr('stroke', '#fff')
             .attr('stroke-width', 1.2)
             .style('cursor', 'pointer')
-            .style('transition', 'opacity .15s')
+            .style('transition', 'opacity .15s, fill .25s')
             .on('mousemove', function (event, d) {
                 const geoName = d.properties[GEO_KEY]?.trim() ?? '—';
-                const normalizedGeoName = normalizeRegionName(geoName);
-                const row = counts.get(normalizedGeoName);
-                const tot  = row ? Number(row[TOTAL_KEY]).toLocaleString('ar-MA') : '٠';
-                const trib = row ? Number(row[TRIB_KEY]).toLocaleString('ar-MA') : '٠';
+                const row = rowOf(d);
+                const ligne = (cle, couleur) => `
+                    <div style="display:flex;justify-content:space-between;gap:16px;margin-top:4px;${cle === TOTAL_KEY ? 'font-weight:700;' : ''}">
+                        <span>${METRICS[cle].label}</span>
+                        <span style="color:${couleur};font-weight:700;">${fmt(row?.[cle])}</span>
+                    </div>`;
 
                 d3.select(this)
                     .attr('stroke', '#1a3a5c')
@@ -122,13 +121,12 @@
                     <div style="font-weight:700;font-size:14px;margin-bottom:6px;
                                 border-bottom:1px solid rgba(255,255,255,.25);
                                 padding-bottom:6px;">${geoName}</div>
-                    <div style="display:flex;justify-content:space-between;gap:16px;">
-                        <span>عدد الملفات</span>
-                        <span style="color:#e9c46a;font-weight:700;">${tot}</span>
-                    </div>
+                    ${ligne('total_dossiers', METRICS.total_dossiers.tip)}
+                    ${ligne('total_reclamations', METRICS.total_reclamations.tip)}
+                    ${ligne('total_avertissements', METRICS.total_avertissements.tip)}
                     <div style="display:flex;justify-content:space-between;gap:16px;margin-top:4px;">
                         <span>المحاكم</span>
-                        <span style="color:#6ee7b7;font-weight:700;">${trib}</span>
+                        <span style="color:#6ee7b7;font-weight:700;">${fmt(row?.[TRIB_KEY])}</span>
                     </div>`;
             })
             .on('mouseleave', function () {
@@ -139,46 +137,75 @@
                 tooltip.style.display = 'none';
             });
 
-        // ── Légende ───────────────────────────────────────────────────────────
-        const steps = [0, 0.25, 0.5, 0.75, 1];
-        legendEl.innerHTML =
-            '<span class="me-1">أقل</span>' +
-            steps.map(t => {
-                const val = Math.round(t * max);
-                return `<span title="${val}"
-                              style="display:inline-block;width:22px;height:14px;
-                                     border-radius:3px;background:${colorScale(t * max)};
-                                     border:1px solid #cbd5e1;"></span>`;
-            }).join('') +
-            '<span class="ms-1">أكثر</span>';
+        // ── Légende + tableau : redessinés à chaque changement d'indicateur ───
+        function majLegende() {
+            const steps = [0, 0.25, 0.5, 0.75, 1];
+            legendEl.innerHTML =
+                '<span class="me-1">أقل</span>' +
+                steps.map(t => {
+                    const val = Math.round(t * max);
+                    return `<span title="${val}"
+                                  style="display:inline-block;width:22px;height:14px;
+                                         border-radius:3px;background:${colorScale(t * max)};
+                                         border:1px solid #cbd5e1;"></span>`;
+                }).join('') +
+                '<span class="ms-1">أكثر</span>';
+        }
 
-        // ── Tableau récapitulatif ─────────────────────────────────────────────
-        const totalGlobal = apiData.reduce((s, d) => s + (+d[TOTAL_KEY] || 0), 0);
-        const sorted = [...apiData].sort((a, b) => b[TOTAL_KEY] - a[TOTAL_KEY]);
+        function majTableau() {
+            const totalGlobal = apiData.reduce((s, d) => s + (+d[TOTAL_KEY] || 0), 0);
+            const sorted = [...apiData].sort((a, b) => b[TOTAL_KEY] - a[TOTAL_KEY]);
+            const th = document.getElementById('map-pct-head');
+            if (th) th.textContent = 'النسبة (' + METRICS[TOTAL_KEY].label + ')';
 
-        tbody.innerHTML = sorted.map((row) => {
-            const pct = totalGlobal > 0
-                ? ((+row[TOTAL_KEY] / totalGlobal) * 100).toFixed(1)
-                : 0;
-            const barColor = colorScale(+row[TOTAL_KEY]);
-            return `
-                <tr>
-                    <td>
-                        <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${barColor};margin-inline-end:8px;"></span>
-                        <span style="font-weight:600;color:#1a3a5c">${row[DB_KEY] ?? '—'}</span>
-                    </td>
-                    <td class="text-center fw-bold">${Number(row[TOTAL_KEY]).toLocaleString('ar-MA')}</td>
-                    <td class="text-center text-muted">${Number(row[TRIB_KEY]).toLocaleString('ar-MA')}</td>
-                    <td>
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="pct-bar flex-grow-1" style="margin-top:0">
-                                <div class="pct-fill" style="width:${pct}%;background:${barColor};"></div>
+            const cellule = (row, cle) =>
+                `<td class="text-center ${cle === TOTAL_KEY ? 'fw-bold' : 'text-muted'}">${fmt(row[cle])}</td>`;
+
+            tbody.innerHTML = sorted.map((row) => {
+                const pct = totalGlobal > 0 ? ((+row[TOTAL_KEY] / totalGlobal) * 100).toFixed(1) : 0;
+                const barColor = colorScale(+row[TOTAL_KEY]);
+                return `
+                    <tr>
+                        <td>
+                            <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${barColor};margin-inline-end:8px;"></span>
+                            <span style="font-weight:600;color:#1a3a5c">${row[DB_KEY] ?? '—'}</span>
+                        </td>
+                        ${cellule(row, 'total_dossiers')}
+                        ${cellule(row, 'total_reclamations')}
+                        ${cellule(row, 'total_avertissements')}
+                        <td class="text-center text-muted">${fmt(row[TRIB_KEY])}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="pct-bar flex-grow-1" style="margin-top:0">
+                                    <div class="pct-fill" style="width:${pct}%;background:${barColor};"></div>
+                                </div>
+                                <small class="text-muted" style="min-width:38px;">${pct}%</small>
                             </div>
-                            <small class="text-muted" style="min-width:38px;">${pct}%</small>
-                        </div>
-                    </td>
-                </tr>`;
-        }).join('');
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function rendre() {
+            majEchelle();
+            regions.attr('fill', d => {
+                const row = rowOf(d);
+                return row ? colorScale(+row[TOTAL_KEY]) : noDataColor;
+            });
+            majLegende();
+            majTableau();
+        }
+
+        document.querySelectorAll('#map-metric [data-metric]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                TOTAL_KEY = btn.dataset.metric;
+                document.querySelectorAll('#map-metric [data-metric]')
+                    .forEach((b) => b.classList.toggle('active', b === btn));
+                rendre();
+            });
+        });
+
+        rendre();
 
         console.log('✓ Carte rendue avec succès!');
     })

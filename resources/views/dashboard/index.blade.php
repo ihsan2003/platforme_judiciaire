@@ -351,7 +351,13 @@
     <div class="card-modern-hd">
         <div class="card-modern-title">
             <div class="card-icon-sm ms-2" style="background:rgba(200,168,75,.15);color:var(--accent)"><i class="bi bi-map"></i></div>
-            توزيع الملفات حسب الجهة
+            التوزيع الجغرافي حسب الجهة
+        </div>
+        {{-- Choix de l'indicateur affiché sur la carte --}}
+        <div id="map-metric" class="btn-group btn-group-sm ms-auto me-3" role="group" style="direction: rtl;">
+            <button type="button" class="btn btn-outline-primary active" data-metric="total_dossiers">الملفات</button>
+            <button type="button" class="btn btn-outline-primary" data-metric="total_reclamations">الشكايات</button>
+            <button type="button" class="btn btn-outline-primary" data-metric="total_avertissements">الإنذارات</button>
         </div>
         {{-- Légende --}}
         <div id="map-legend" class="d-flex align-items-center gap-2" style="font-size:.72rem;color:#64748b"></div>
@@ -392,14 +398,16 @@
                     <thead>
                         <tr>
                             <th>الجهة</th>
-                            <th class="text-center">عدد الملفات</th>
+                            <th class="text-center">الملفات</th>
+                            <th class="text-center">الشكايات</th>
+                            <th class="text-center">الإنذارات</th>
                             <th class="text-center">المحاكم</th>
-                            <th style="min-width:120px">النسبة</th>
+                            <th style="min-width:120px" id="map-pct-head">النسبة</th>
                         </tr>
                     </thead>
                     <tbody id="map-table-body">
                         <tr>
-                            <td colspan="4" class="text-center text-muted py-3">
+                            <td colspan="6" class="text-center text-muted py-3">
                                 <span class="spinner-border spinner-border-sm me-1"></span>
                                 جاري التحميل...
                             </td>

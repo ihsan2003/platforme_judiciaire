@@ -654,6 +654,22 @@ class DashboardController extends Controller
             ->orderBy('regions.id')
             ->get();
 
+        // Réclamations et avertissements : rattachés à une région via leur province (id_province → provinces.id_region)
+        $parRegion = fn (string $table) => DB::table($table)
+            ->join('provinces', "{$table}.id_province", '=', 'provinces.id')
+            ->whereNull("{$table}.deleted_at")
+            ->selectRaw('provinces.id_region as id_region, COUNT(*) as total')
+            ->groupBy('provinces.id_region')
+            ->pluck('total', 'id_region');
+
+        $reclamations   = $parRegion('reclamations');
+        $avertissements = $parRegion('avertissements');
+
+        $data->each(function ($ligne) use ($reclamations, $avertissements) {
+            $ligne->total_reclamations   = (int) $reclamations->get($ligne->id, 0);
+            $ligne->total_avertissements = (int) $avertissements->get($ligne->id, 0);
+        });
+
         return response()->json($data);
     }
 }
