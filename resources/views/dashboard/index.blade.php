@@ -158,6 +158,24 @@
         'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
     ])
 </div>
+@php
+    $aveStatut = $detail['avertissements_statut'];
+    $aveType   = $detail['avertissements_type'];
+@endphp
+<div class="row g-3 mb-4" style="direction: rtl;">
+    @include('dashboard._donut', [
+        'titre' => 'توزيع الإنذارات حسب حالتها', 'icone' => 'bi-exclamation-octagon', 'couleur' => $C_AVE,
+        'col' => 'col-md-6 col-lg-4',
+        'labels' => $aveStatut['labels'], 'values' => $aveStatut['values'],
+        'colors' => array_slice($palette, 0, max(1, count($aveStatut['labels']))),
+        'centreVal' => array_sum($aveStatut['values']), 'centreLab' => 'إنذار',
+    ])
+    @include('dashboard._chart', [
+        'titre' => 'توزيع الإنذارات حسب النوع', 'icone' => 'bi-tags', 'couleur' => $C_AVE,
+        'type' => 'bar', 'col' => 'col-md-6 col-lg-8', 'h' => 300,
+        'labels' => $aveType['labels'], 'values' => $aveType['values'],
+    ])
+</div>
 
 {{-- ══ المالية ══ --}}
 <div class="row g-3 mb-4" style="direction: rtl;">

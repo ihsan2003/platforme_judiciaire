@@ -515,6 +515,14 @@ class DashboardController extends Controller
                     ->join('type_reclamants', 'reclamants.id_type_reclamant', '=', 'type_reclamants.id'),
                 'type_reclamants.type_reclamant'
             ),
+            'avertissements_statut' => $this->repartition(
+                Avertissement::query()->leftJoin('statut_avertissements', 'avertissements.id_statut_avertissement', '=', 'statut_avertissements.id'),
+                'statut_avertissements.statut_avertissement'
+            ),
+            'avertissements_type' => $this->repartition(
+                Avertissement::query()->leftJoin('type_affaires', 'avertissements.id_type_affaire', '=', 'type_affaires.id'),
+                'type_affaires.affaire'
+            ),
             'avertissements_mensuel' => $this->serieMensuelle(Avertissement::query(), 'avertissements.date_avertissement'),
             'affaire_comparaison'    => $this->comparaisonParTypeAffaire(),
         ];
