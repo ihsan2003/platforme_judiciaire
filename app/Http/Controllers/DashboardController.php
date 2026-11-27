@@ -638,17 +638,16 @@ class DashboardController extends Controller
 
     public function dossiersParRegion(Request $request): JsonResponse
     {
-        // Années disponibles (ملفات / شكايات / إنذارات confondus) ; défaut = la dernière année trouvée
+        // Années disponibles (ملفات / شكايات / إنذارات confondus)
         $annees = collect([
             DB::table('dossier_judiciaires')->selectRaw('DISTINCT YEAR(date_ouverture) as a')->whereNotNull('date_ouverture')->pluck('a'),
             DB::table('reclamations')->whereNull('deleted_at')->selectRaw('DISTINCT YEAR(date_reception) as a')->whereNotNull('date_reception')->pluck('a'),
             DB::table('avertissements')->whereNull('deleted_at')->selectRaw('DISTINCT YEAR(date_avertissement) as a')->whereNotNull('date_avertissement')->pluck('a'),
         ])->flatten()->map(fn ($a) => (int) $a)->unique()->sortDesc()->values();
 
+        // Sans paramètre (ou valeur inconnue) : total toutes années confondues
         $annee = (int) $request->query('annee', 0);
-        if (! $annees->contains($annee)) {
-            $annee = (int) ($annees->first() ?? now()->year);
-        }
+        $annee = $annees->contains($annee) ? $annee : null;
 
         // On part de la table 'regions' pour être sûr de toutes les avoir
         $data = DB::table('regions')
@@ -657,8 +656,10 @@ class DashboardController extends Controller
             // Jointure cascade pour compter les dossiers
             ->leftJoin('dossier_tribunaux', 'tribunaux.id', '=', 'dossier_tribunaux.id_tribunal')
             ->leftJoin('dossier_judiciaires', function ($join) use ($annee) {
-                $join->on('dossier_tribunaux.id_dossier', '=', 'dossier_judiciaires.id')
-                     ->whereRaw('YEAR(dossier_judiciaires.date_ouverture) = ?', [$annee]);
+                $join->on('dossier_tribunaux.id_dossier', '=', 'dossier_judiciaires.id');
+                if ($annee) {
+                    $join->whereRaw('YEAR(dossier_judiciaires.date_ouverture) = ?', [$annee]);
+                }
             })
             ->select(
                 'regions.id',
@@ -674,7 +675,7 @@ class DashboardController extends Controller
         $parRegion = fn (string $table, string $colonneDate) => DB::table($table)
             ->join('provinces', "{$table}.id_province", '=', 'provinces.id')
             ->whereNull("{$table}.deleted_at")
-            ->whereRaw("YEAR({$table}.{$colonneDate}) = ?", [$annee])
+            ->when($annee, fn ($q) => $q->whereRaw("YEAR({$table}.{$colonneDate}) = ?", [$annee]))
             ->selectRaw('provinces.id_region as id_region, COUNT(*) as total')
             ->groupBy('provinces.id_region')
             ->pluck('total', 'id_region');

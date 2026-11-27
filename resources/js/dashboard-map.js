@@ -203,12 +203,12 @@
             });
         });
 
-        // ── Filtre par année (défaut : dernière année trouvée) ───────────────
+        // ── Filtre par année (défaut : الكل) ───────────────
         const selAnnee = document.getElementById('map-year');
         if (selAnnee) {
-            selAnnee.innerHTML = payload.annees.map(a => `<option value="${a}">${a}</option>`).join('')
-                || `<option value="${payload.annee}">${payload.annee}</option>`;
-            selAnnee.value = String(payload.annee);
+            selAnnee.innerHTML = '<option value="">الكل</option>' +
+                payload.annees.map(a => `<option value="${a}">${a}</option>`).join('');
+            selAnnee.value = ''; // défaut : total toutes années confondues
             selAnnee.addEventListener('change', () => {
                 selAnnee.disabled = true;
                 fetch(`${API_URL}${API_URL.includes('?') ? '&' : '?'}annee=${selAnnee.value}`, {
