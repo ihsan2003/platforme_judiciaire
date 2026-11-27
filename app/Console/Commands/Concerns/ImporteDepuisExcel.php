@@ -459,7 +459,13 @@ trait ImporteDepuisExcel
     private function cle(string $s): string
     {
         $s = $this->nettoyer($s);
-        $s = preg_replace('/[\x{064B}-\x{065F}\x{0640}]/u', '', $s);
+        // Formes de présentation arabes (copier-coller depuis Word/PDF : ﻟ ﺍ …) → lettres normales
+        if (class_exists(\Normalizer::class)) {
+            $s = \Normalizer::normalize($s, \Normalizer::FORM_KC) ?: $s;
+        }
+        // Caractères invisibles de format (ZWNJ, ZWJ, ZWSP, BOM…) qui rendent deux libellés « identiques » différents
+        $s = preg_replace('/\p{Cf}/u', '', $s);
+        $s = preg_replace('/[\x{064B}-\x{065F}\x{0670}\x{0640}]/u', '', $s);
         $s = strtr($s, ['أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ى' => 'ي', 'ة' => 'ه']);
         return mb_strtolower($s);
     }
