@@ -504,6 +504,25 @@ class DashboardController extends Controller
     // ═══════════════════════════════════════════════════════════════
     private function donneesDetaillees(): array
     {
+        // إنذارات par type, année par année : [année => valeurs alignées sur les libellés du total]
+        $typesAve = $this->repartition(
+            Avertissement::query()->leftJoin('type_affaires', 'avertissements.id_type_affaire', '=', 'type_affaires.id'),
+            'type_affaires.affaire'
+        );
+        $parAnneeAve = [];
+        Avertissement::query()
+            ->leftJoin('type_affaires', 'avertissements.id_type_affaire', '=', 'type_affaires.id')
+            ->whereNotNull('avertissements.date_avertissement')
+            ->selectRaw("COALESCE(type_affaires.affaire, 'غير محدد') as libelle, YEAR(avertissements.date_avertissement) as annee, COUNT(*) as total")
+            ->groupBy('libelle', 'annee')
+            ->get()
+            ->each(function ($l) use (&$parAnneeAve) { $parAnneeAve[(int) $l->annee][$l->libelle] = (int) $l->total; });
+        krsort($parAnneeAve);
+        $typesAve['par_annee'] = (object) array_map(
+            fn ($parType) => array_map(fn ($lib) => $parType[$lib] ?? 0, $typesAve['labels']),
+            $parAnneeAve
+        );
+
         return [
             'dossiers_degre' => $this->repartition(
                 DossierTribunal::query()->join('degre_juridictions', 'dossier_tribunaux.id_degre', '=', 'degre_juridictions.id'),
@@ -519,10 +538,7 @@ class DashboardController extends Controller
                 Avertissement::query()->leftJoin('statut_avertissements', 'avertissements.id_statut_avertissement', '=', 'statut_avertissements.id'),
                 'statut_avertissements.statut_avertissement'
             ),
-            'avertissements_type' => $this->repartition(
-                Avertissement::query()->leftJoin('type_affaires', 'avertissements.id_type_affaire', '=', 'type_affaires.id'),
-                'type_affaires.affaire'
-            ),
+            'avertissements_type' => $typesAve,
             'avertissements_mensuel' => $this->serieMensuelle(Avertissement::query(), 'avertissements.date_avertissement'),
             'affaire_comparaison'    => $this->comparaisonParTypeAffaire(),
         ];

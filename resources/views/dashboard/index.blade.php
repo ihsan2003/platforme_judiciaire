@@ -173,7 +173,7 @@
     @include('dashboard._chart', [
         'titre' => 'توزيع الإنذارات حسب النوع', 'icone' => 'bi-tags', 'couleur' => $C_AVE,
         'type' => 'bar', 'col' => 'col-md-6 col-lg-8', 'h' => 300,
-        'labels' => $aveType['labels'], 'values' => $aveType['values'],
+        'labels' => $aveType['labels'], 'values' => $aveType['values'], 'parAnnee' => $aveType['par_annee'],
     ])
 </div>
 
