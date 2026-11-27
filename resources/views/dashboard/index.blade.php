@@ -151,13 +151,7 @@
 </div>
 
 {{-- ══ الإنذارات ══ --}}
-<div class="row g-3 mb-4" style="direction: rtl;">
-    @include('dashboard._chart', [
-        'titre' => 'عدد الإنذارات شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
-        'type' => 'line', 'col' => 'col-12', 'evolution' => 'avertissements',
-        'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
-    ])
-</div>
+
 @php
     $aveStatut = $detail['avertissements_statut'];
     $aveType   = $detail['avertissements_type'];
@@ -174,6 +168,14 @@
         'titre' => 'توزيع الإنذارات حسب النوع', 'icone' => 'bi-tags', 'couleur' => $C_AVE,
         'type' => 'bar', 'col' => 'col-md-6 col-lg-8', 'h' => 300,
         'labels' => $aveType['labels'], 'values' => $aveType['values'], 'parAnnee' => $aveType['par_annee'],
+    ])
+</div>
+
+<div class="row g-3 mb-4" style="direction: rtl;">
+    @include('dashboard._chart', [
+        'titre' => 'عدد الإنذارات شهرياً', 'icone' => 'bi-graph-up', 'couleur' => $C_AVE,
+        'type' => 'line', 'col' => 'col-12', 'evolution' => 'avertissements',
+        'labels' => $detail['avertissements_mensuel']['labels'], 'values' => $detail['avertissements_mensuel']['values'],
     ])
 </div>
 
