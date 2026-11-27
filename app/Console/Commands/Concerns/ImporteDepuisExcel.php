@@ -229,7 +229,19 @@ trait ImporteDepuisExcel
 
         $tribunal = $parId ?? $parNom;
         if (! $tribunal) {
-            throw new RuntimeException("Tribunal introuvable (id_tribunal=" . ($row['id_tribunal'] ?? '') . ", « " . ($row['nom_tribunal_corrigé'] ?? '') . " »)");
+            // Diagnostic : clé comparée, nombre de tribunaux chargés et 3 noms les plus proches (avec leur clé)
+            $proches = $this->tribunaux
+                ->map(function ($t) use ($nomExcel) {
+                    similar_text($this->cle($t->nom_tribunal), $nomExcel, $pct);
+                    return ['pct' => $pct, 'txt' => "#{$t->id} [" . $this->cle($t->nom_tribunal) . "]"];
+                })
+                ->sortByDesc('pct')->take(3)->pluck('txt')->implode(' | ');
+
+            throw new RuntimeException(
+                "Tribunal introuvable (id_tribunal=" . ($row['id_tribunal'] ?? '') . ", « " . ($row['nom_tribunal_corrigé'] ?? '') . " »)"
+                . " — clé Excel=[{$nomExcel}] hex=" . bin2hex($nomExcel)
+                . " — {$this->tribunaux->count()} tribunaux en base — proches : {$proches}"
+            );
         }
 
         return [$tribunal, $note];
