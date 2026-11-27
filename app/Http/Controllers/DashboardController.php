@@ -4,6 +4,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Audience;
 use App\Models\Avertissement;
@@ -635,15 +636,30 @@ class DashboardController extends Controller
         return ['labels' => $labels, 'values' => $values];
     }
 
-    public function dossiersParRegion(): JsonResponse
+    public function dossiersParRegion(Request $request): JsonResponse
     {
+        // Années disponibles (ملفات / شكايات / إنذارات confondus) ; défaut = la dernière année trouvée
+        $annees = collect([
+            DB::table('dossier_judiciaires')->selectRaw('DISTINCT YEAR(date_ouverture) as a')->whereNotNull('date_ouverture')->pluck('a'),
+            DB::table('reclamations')->whereNull('deleted_at')->selectRaw('DISTINCT YEAR(date_reception) as a')->whereNotNull('date_reception')->pluck('a'),
+            DB::table('avertissements')->whereNull('deleted_at')->selectRaw('DISTINCT YEAR(date_avertissement) as a')->whereNotNull('date_avertissement')->pluck('a'),
+        ])->flatten()->map(fn ($a) => (int) $a)->unique()->sortDesc()->values();
+
+        $annee = (int) $request->query('annee', 0);
+        if (! $annees->contains($annee)) {
+            $annee = (int) ($annees->first() ?? now()->year);
+        }
+
         // On part de la table 'regions' pour être sûr de toutes les avoir
         $data = DB::table('regions')
             ->leftJoin('provinces', 'regions.id', '=', 'provinces.id_region')
             ->leftJoin('tribunaux', 'provinces.id', '=', 'tribunaux.id_province')
             // Jointure cascade pour compter les dossiers
             ->leftJoin('dossier_tribunaux', 'tribunaux.id', '=', 'dossier_tribunaux.id_tribunal')
-            ->leftJoin('dossier_judiciaires', 'dossier_tribunaux.id_dossier', '=', 'dossier_judiciaires.id')
+            ->leftJoin('dossier_judiciaires', function ($join) use ($annee) {
+                $join->on('dossier_tribunaux.id_dossier', '=', 'dossier_judiciaires.id')
+                     ->whereRaw('YEAR(dossier_judiciaires.date_ouverture) = ?', [$annee]);
+            })
             ->select(
                 'regions.id',
                 'regions.region as nom_region',
@@ -655,21 +671,22 @@ class DashboardController extends Controller
             ->get();
 
         // Réclamations et avertissements : rattachés à une région via leur province (id_province → provinces.id_region)
-        $parRegion = fn (string $table) => DB::table($table)
+        $parRegion = fn (string $table, string $colonneDate) => DB::table($table)
             ->join('provinces', "{$table}.id_province", '=', 'provinces.id')
             ->whereNull("{$table}.deleted_at")
+            ->whereRaw("YEAR({$table}.{$colonneDate}) = ?", [$annee])
             ->selectRaw('provinces.id_region as id_region, COUNT(*) as total')
             ->groupBy('provinces.id_region')
             ->pluck('total', 'id_region');
 
-        $reclamations   = $parRegion('reclamations');
-        $avertissements = $parRegion('avertissements');
+        $reclamations   = $parRegion('reclamations', 'date_reception');
+        $avertissements = $parRegion('avertissements', 'date_avertissement');
 
         $data->each(function ($ligne) use ($reclamations, $avertissements) {
             $ligne->total_reclamations   = (int) $reclamations->get($ligne->id, 0);
             $ligne->total_avertissements = (int) $avertissements->get($ligne->id, 0);
         });
 
-        return response()->json($data);
+        return response()->json(['annee' => $annee, 'annees' => $annees, 'regions' => $data]);
     }
 }

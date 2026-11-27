@@ -366,8 +366,11 @@
 
             {{-- Choix de l'indicateur affiché sur la carte (couleurs du sidebar) --}}
             <div id="map-metric" role="group" dir="rtl"
-                 style="position:absolute; top:12px; right:12px; z-index:15; display:flex; gap:2px; padding:3px;
+                 style="position:absolute; top:12px; left:12px; z-index:15; display:flex; align-items:center; gap:2px; padding:3px;
                         background:var(--primary); border-radius:10px; box-shadow:0 2px 10px rgba(26,58,92,.3);">
+                <select id="map-year" aria-label="السنة"
+                        style="border:0; border-radius:8px; background:rgba(255,255,255,.12); color:#fff; font-size:.78rem; font-weight:600; padding:5px 8px; margin-inline-end:4px; cursor:pointer;">
+                </select>
                 <button type="button" class="map-metric-btn active" data-metric="total_dossiers">الملفات</button>
                 <button type="button" class="map-metric-btn" data-metric="total_reclamations">الشكايات</button>
                 <button type="button" class="map-metric-btn" data-metric="total_avertissements">الإنذارات</button>
@@ -377,6 +380,7 @@
                                   padding:5px 14px; border-radius:8px; cursor:pointer; transition:background .15s,color .15s; }
                 .map-metric-btn:hover { color:#fff; background:rgba(255,255,255,.1); }
                 .map-metric-btn.active { background:var(--accent); color:var(--primary); }
+                #map-year option { color:#1e293b; }
             </style>
 
             {{-- Tooltip --}}

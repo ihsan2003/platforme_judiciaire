@@ -44,18 +44,21 @@
         }).then(r => r.json()),
         d3.json(GEOJSON)
     ])
-    .then(([apiData, geoData]) => {
+    .then(([payload, geoData]) => {
+        let apiData = payload.regions;
         loader.classList.add('d-none');
         loader.style.display = 'none';
 
         // ── Créer une Map normalisée pour la recherche ────────────────────────
         const counts = new Map();
 
-        apiData.forEach(d => {
-            const originalName = d[DB_KEY]?.trim();
-            const normalizedName = normalizeRegionName(originalName);
-            counts.set(normalizedName, d);
-        });
+        function indexer() {
+            counts.clear();
+            apiData.forEach(d => {
+                counts.set(normalizeRegionName(d[DB_KEY]?.trim()), d);
+            });
+        }
+        indexer();
 
         console.log('✓ Données API reçues:', apiData.length, 'régions');
         console.log('✓ Noms API normalisés:', Array.from(counts.keys()));
@@ -199,6 +202,23 @@
                 rendre();
             });
         });
+
+        // ── Filtre par année (défaut : dernière année trouvée) ───────────────
+        const selAnnee = document.getElementById('map-year');
+        if (selAnnee) {
+            selAnnee.innerHTML = payload.annees.map(a => `<option value="${a}">${a}</option>`).join('')
+                || `<option value="${payload.annee}">${payload.annee}</option>`;
+            selAnnee.value = String(payload.annee);
+            selAnnee.addEventListener('change', () => {
+                selAnnee.disabled = true;
+                fetch(`${API_URL}${API_URL.includes('?') ? '&' : '?'}annee=${selAnnee.value}`, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(r => r.json())
+                    .then(p => { apiData = p.regions; indexer(); rendre(); })
+                    .finally(() => { selAnnee.disabled = false; });
+            });
+        }
 
         rendre();
 
