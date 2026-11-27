@@ -97,12 +97,6 @@
             .on('mousemove', function (event, d) {
                 const geoName = d.properties[GEO_KEY]?.trim() ?? '—';
                 const row = rowOf(d);
-                const ligne = (cle, couleur) => `
-                    <div style="display:flex;justify-content:space-between;gap:16px;margin-top:4px;${cle === TOTAL_KEY ? 'font-weight:700;' : ''}">
-                        <span>${METRICS[cle].label}</span>
-                        <span style="color:${couleur};font-weight:700;">${fmt(row?.[cle])}</span>
-                    </div>`;
-
                 d3.select(this)
                     .attr('stroke', '#1a3a5c')
                     .attr('stroke-width', 2.5)
@@ -121,9 +115,10 @@
                     <div style="font-weight:700;font-size:14px;margin-bottom:6px;
                                 border-bottom:1px solid rgba(255,255,255,.25);
                                 padding-bottom:6px;">${geoName}</div>
-                    ${ligne('total_dossiers', METRICS.total_dossiers.tip)}
-                    ${ligne('total_reclamations', METRICS.total_reclamations.tip)}
-                    ${ligne('total_avertissements', METRICS.total_avertissements.tip)}
+                    <div style="display:flex;justify-content:space-between;gap:16px;">
+                        <span>${METRICS[TOTAL_KEY].label}</span>
+                        <span style="color:${METRICS[TOTAL_KEY].tip};font-weight:700;">${fmt(row?.[TOTAL_KEY])}</span>
+                    </div>
                     <div style="display:flex;justify-content:space-between;gap:16px;margin-top:4px;">
                         <span>المحاكم</span>
                         <span style="color:#6ee7b7;font-weight:700;">${fmt(row?.[TRIB_KEY])}</span>

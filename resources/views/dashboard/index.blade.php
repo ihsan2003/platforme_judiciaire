@@ -356,12 +356,6 @@
             <div class="card-icon-sm ms-2" style="background:rgba(200,168,75,.15);color:var(--accent)"><i class="bi bi-map"></i></div>
             التوزيع الجغرافي حسب الجهة
         </div>
-        {{-- Choix de l'indicateur affiché sur la carte --}}
-        <div id="map-metric" class="btn-group btn-group-sm ms-auto me-3" role="group" style="direction: rtl;">
-            <button type="button" class="btn btn-outline-primary active" data-metric="total_dossiers">الملفات</button>
-            <button type="button" class="btn btn-outline-primary" data-metric="total_reclamations">الشكايات</button>
-            <button type="button" class="btn btn-outline-primary" data-metric="total_avertissements">الإنذارات</button>
-        </div>
         {{-- Légende --}}
         <div id="map-legend" class="d-flex align-items-center gap-2" style="font-size:.72rem;color:#64748b"></div>
     </div>
@@ -369,6 +363,21 @@
     <div style="padding:0">
         <div id="morocco-map-wrapper" dir="ltr"
              style="position:relative; width:100%; height:460px; background:#f8fafd; overflow:hidden;">
+
+            {{-- Choix de l'indicateur affiché sur la carte (couleurs du sidebar) --}}
+            <div id="map-metric" role="group" dir="rtl"
+                 style="position:absolute; top:12px; right:12px; z-index:15; display:flex; gap:2px; padding:3px;
+                        background:var(--primary); border-radius:10px; box-shadow:0 2px 10px rgba(26,58,92,.3);">
+                <button type="button" class="map-metric-btn active" data-metric="total_dossiers">الملفات</button>
+                <button type="button" class="map-metric-btn" data-metric="total_reclamations">الشكايات</button>
+                <button type="button" class="map-metric-btn" data-metric="total_avertissements">الإنذارات</button>
+            </div>
+            <style>
+                .map-metric-btn { border:0; background:transparent; color:rgba(255,255,255,.75); font-size:.78rem; font-weight:600;
+                                  padding:5px 14px; border-radius:8px; cursor:pointer; transition:background .15s,color .15s; }
+                .map-metric-btn:hover { color:#fff; background:rgba(255,255,255,.1); }
+                .map-metric-btn.active { background:var(--accent); color:var(--primary); }
+            </style>
 
             {{-- Tooltip --}}
             <div id="map-tooltip"
