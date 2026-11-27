@@ -1,0 +1,38 @@
+diff --git a/app/Console/Commands/Concerns/ImporteDepuisExcel.php b/app/Console/Commands/Concerns/ImporteDepuisExcel.php
+index b272a75..564f212 100644
+--- a/app/Console/Commands/Concerns/ImporteDepuisExcel.php
++++ b/app/Console/Commands/Concerns/ImporteDepuisExcel.php
+@@ -117,6 +117,11 @@ private function importerFichier(
+                 continue;
+             }
+ 
++            // Forçage ponctuel de l'id du tribunal pour certaines lignes (défini dans la commande, optionnel)
++            if (property_exists($this, 'forcerTribunalParLigne') && isset($this->forcerTribunalParLigne[$numLigne])) {
++                $row['id_tribunal'] = (string) $this->forcerTribunalParLigne[$numLigne];
++            }
++
+             $natureLigne = $nature($row);
+ 
+             if ($natureLigne === 'vide') {
+diff --git a/app/Console/Commands/ImportDossiersExcel.php b/app/Console/Commands/ImportDossiersExcel.php
+index 6b0b8d9..c24d27f 100644
+--- a/app/Console/Commands/ImportDossiersExcel.php
++++ b/app/Console/Commands/ImportDossiersExcel.php
+@@ -68,6 +68,17 @@ class ImportDossiersExcel extends Command
+     private $positions;
+     private $typesAudience;
+ 
++    /**
++     * TEMPORAIRE : numéro de ligne Excel (en-tête = ligne 1, comme dans le rapport CSV) => id du tribunal.
++     * Ces lignes utilisent cet id au lieu de id_tribunal / nom_tribunal_corrigé. À vider une fois l'import fait.
++     */
++    protected array $forcerTribunalParLigne = [
++        4  => 140,
++        22 => 140,
++        28 => 140,
++        49 => 140,
++    ];
++
+     protected $signature = 'import:dossiers
+         {fichier : Chemin du fichier .xlsx / .csv / .tsv}
+         {--feuille= : Nom de la feuille (défaut : la première)}

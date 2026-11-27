@@ -68,6 +68,17 @@ class ImportDossiersExcel extends Command
     private $positions;
     private $typesAudience;
 
+    /**
+     * TEMPORAIRE : numéro de ligne Excel (en-tête = ligne 1, comme dans le rapport CSV) => id du tribunal.
+     * Ces lignes utilisent cet id au lieu de id_tribunal / nom_tribunal_corrigé. À vider une fois l'import fait.
+     */
+    protected array $forcerTribunalParLigne = [
+        4  => 140,
+        22 => 140,
+        28 => 140,
+        49 => 140,
+    ];
+
     protected $signature = 'import:dossiers
         {fichier : Chemin du fichier .xlsx / .csv / .tsv}
         {--feuille= : Nom de la feuille (défaut : la première)}

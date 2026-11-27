@@ -117,6 +117,11 @@ trait ImporteDepuisExcel
                 continue;
             }
 
+            // Forçage ponctuel de l'id du tribunal pour certaines lignes (défini dans la commande, optionnel)
+            if (property_exists($this, 'forcerTribunalParLigne') && isset($this->forcerTribunalParLigne[$numLigne])) {
+                $row['id_tribunal'] = (string) $this->forcerTribunalParLigne[$numLigne];
+            }
+
             $natureLigne = $nature($row);
 
             if ($natureLigne === 'vide') {
