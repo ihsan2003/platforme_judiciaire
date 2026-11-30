@@ -21,6 +21,7 @@ class StructureSeeder extends Seeder
             'مفتشية',
             'مديرية جهوية',
             'مديرية إقليمية',
+            'محامي'
         ];
 
         foreach ($requiredTypes as $type) {
@@ -41,6 +42,17 @@ class StructureSeeder extends Seeder
             ],
             [
                 'id_type_structure' => $types['إدارة مركزية'],
+                'id_parent' => null,
+            ]
+        );
+
+
+        $directionCentrale = Structure::updateOrCreate(
+            [
+                'nom' => 'محامي المؤسسة',
+            ],
+            [
+                'id_type_structure' => $types['محامي'],
                 'id_parent' => null,
             ]
         );
