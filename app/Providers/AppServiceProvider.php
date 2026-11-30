@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 
+
 use Carbon\Carbon;
 
 use App\Observers\JugementObserver;
@@ -13,6 +14,8 @@ use App\Observers\ExecutionObserver;
 
 use App\Models\Jugement;
 use App\Models\Execution;
+
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        URL::forceScheme('https');
         Paginator::useBootstrapFive();
         Jugement::observe(JugementObserver::class);
         Execution::observe(ExecutionObserver::class);
