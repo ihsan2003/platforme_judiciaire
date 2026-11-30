@@ -211,6 +211,27 @@ class DataSeeder extends Seeder
             DB::table('type_documents')->updateOrInsert(['type_document' => $type]);
         }
 
+
+        $statutsAvert = [
+            'في طور الإجراء',
+            'تم التوصل بالانذار',
+            'لم يتم التوصل بالانذار',
+            'حفظ'
+        ];
+        foreach ($statutsAvert as $statut) {
+            DB::table('statut_avertissements')->updateOrInsert(['statut_avertissement' => $statut]);
+        }
+
+        $typesReclamation = [
+            'شكايات مرتبطة بالمنازعات القضائية',
+            'شكايات الموارد البشرية',
+            'شكايات المرتفقين',
+            'شكايات أخرى'
+        ];
+        foreach ($typesReclamation as $type) {
+            DB::table('type_reclamations')->updateOrInsert(['type_reclamation' => $type]);
+        }
+
         // حالات الشكايات
         $statutsRecl = [
             'قيد المعالجة',
