@@ -163,6 +163,14 @@ class DataSeeder extends Seeder
             DB::table('position_institutions')->updateOrInsert(['position' => $position]);
         }
 
+        $typesJugement = [
+            'حكم ختامي',
+            'حكم تمهيدي',
+        ];
+        foreach ($typesJugement as $type) {
+            DB::table('type_jugements')->updateOrInsert(['type_jugement' => $type]);
+        }
+
         // أنواع الطعون مع الآجال القانونية
         $recours = [
             ['type_recours' => 'استئناف', 'delai_legal_jours' => 30],
