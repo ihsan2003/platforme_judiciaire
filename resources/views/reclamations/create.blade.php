@@ -93,7 +93,7 @@
 
                     </div>
 
-                    <div class="col-sm-4" id="col-type-reclamant">
+                    <div class="col-sm-4 d-none" id="col-type-reclamant">
 
                         <label class="form-label fw-semibold small">
                             نوع المشتكي <span class="text-danger">*</span>
@@ -101,8 +101,7 @@
 
                         <select id="id_type_reclamant"
                                 name="id_type_reclamant"
-                                class="form-select @error('id_type_reclamant') is-invalid @enderror"
-                                required>
+                                class="form-select @error('id_type_reclamant') is-invalid @enderror">
 
                             <option value="">
                                 — اختر —
@@ -142,7 +141,7 @@
                 </div>
 
                 {{-- بلوك: حقول مشتكي جديد --}}
-                <div id="bloc-reclamant-nouveau" class="row g-3 mt-0">
+                <div id="bloc-reclamant-nouveau" class="row g-3 mt-0 d-none">
 
                     <div class="col-sm-6">
 
@@ -490,9 +489,19 @@
     const champAdresse     = document.getElementById('adresse_reclamant');
     const blocNouveau      = document.getElementById('bloc-reclamant-nouveau');
     const blocInfo         = document.getElementById('bloc-reclamant-info');
+    const colType          = document.getElementById('col-type-reclamant');
+
+    // Tant qu'aucun réclamant n'est choisi : ni infos à saisir, ni type
+    function masquerChamps() {
+        blocNouveau.classList.add('d-none');
+        colType.classList.add('d-none');
+        blocInfo.classList.add('d-none');
+        champType.required = false;
+    }
 
     function afficherModeExistant(r) {
         blocNouveau.classList.add('d-none');
+        colType.classList.add('d-none');
         blocInfo.classList.remove('d-none');
 
         document.getElementById('info-type').textContent    = r.type_reclamant?.type_reclamant ?? '—';
@@ -509,6 +518,7 @@
 
     function afficherModeNouveau(nom) {
         blocNouveau.classList.remove('d-none');
+        colType.classList.remove('d-none');
         blocInfo.classList.add('d-none');
 
         champType.required = true;
@@ -547,7 +557,7 @@
         onItemRemove: function () {
             champIdReclamant.value = '';
             champNomHidden.value = '';
-            afficherModeNouveau('');
+            masquerChamps();
         }
     });
 

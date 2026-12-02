@@ -20,7 +20,8 @@
     $autrePartieEnreg = $r
         ? collect([$r->demandeur, $r->defendeur])->filter()->first(fn ($p) => ! $p->est_entraide)
         : null;
-    $nomAutrePartie = old('nom_autre_partie', $autrePartieEnreg?->nom_partie);
+    $idAutrePartie  = old('id_autre_partie', $autrePartieEnreg?->id);
+    $nomAutrePartie = old('nom_autre_partie');
 @endphp
 
 <div class="mb-2 d-none" id="bloc-dossier">
@@ -107,16 +108,56 @@
                         <i class="bi bi-info-circle ms-1"></i>
                         المشتكي هو المؤسسة نفسها : أدخل اسم الطرف الآخر في النزاع، وحدّد أدناه صفة كل طرف.
                     </div>
-                    <label for="nom_autre_partie" class="form-label fw-semibold small">
+                    <label class="form-label fw-semibold small">
                         الطرف الآخر في النزاع <span class="text-danger">*</span>
                     </label>
-                    <input type="text" name="nom_autre_partie" id="nom_autre_partie" maxlength="255"
-                           class="form-control form-control-sm @error('nom_autre_partie') is-invalid @enderror"
-                           value="{{ $nomAutrePartie }}"
-                           placeholder="اسم الشخص أو الشركة أو الجهة">
+                    <select id="autre-partie-select" class="form-select form-select-sm @error('nom_autre_partie') is-invalid @enderror">
+                        <option value=""></option>
+                        @foreach(($partiesAdverses ?? collect()) as $pa)
+                            <option value="{{ $pa->id }}" @selected((string) $idAutrePartie === (string) $pa->id)>{{ $pa->nom_partie }}</option>
+                        @endforeach
+                    </select>
+                    <input type="hidden" name="id_autre_partie"  id="id_autre_partie_hidden"  value="{{ $idAutrePartie }}">
+                    <input type="hidden" name="nom_autre_partie" id="nom_autre_partie_hidden" value="{{ $nomAutrePartie }}">
                     @error('nom_autre_partie')
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
+
+                    {{-- Partie introuvable dans la liste : saisie de ses informations --}}
+                    <div id="bloc-autre-nouvelle" class="row g-2 mt-1 d-none">
+                        <div class="col-12">
+                            <div class="alert alert-warning small py-2 mb-1">
+                                <i class="bi bi-person-plus ms-1"></i>
+                                هذا الطرف غير موجود في قائمة الأطراف : أدخل معلوماته ليتم تسجيله.
+                            </div>
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="type_personne_autre" class="form-label fw-semibold small">نوع الشخص</label>
+                            <select name="type_personne_autre" id="type_personne_autre" class="form-select form-select-sm">
+                                <option value="ذاتي"    @selected(old('type_personne_autre', 'ذاتي') === 'ذاتي')>شخص ذاتي</option>
+                                <option value="اعتباري" @selected(old('type_personne_autre') === 'اعتباري')>شخص اعتباري</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="telephone_autre" class="form-label fw-semibold small">الهاتف</label>
+                            <input type="text" name="telephone_autre" id="telephone_autre" dir="ltr"
+                                   class="form-control form-control-sm @error('telephone_autre') is-invalid @enderror"
+                                   value="{{ old('telephone_autre') }}" placeholder="06XXXXXXXX">
+                            @error('telephone_autre')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-sm-4">
+                            <label for="email_autre" class="form-label fw-semibold small">البريد الإلكتروني</label>
+                            <input type="email" name="email_autre" id="email_autre" dir="ltr"
+                                   class="form-control form-control-sm @error('email_autre') is-invalid @enderror"
+                                   value="{{ old('email_autre') }}">
+                            @error('email_autre')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-12">
+                            <label for="adresse_autre" class="form-label fw-semibold small">العنوان</label>
+                            <textarea name="adresse_autre" id="adresse_autre" rows="2"
+                                      class="form-control form-control-sm">{{ old('adresse_autre') }}</textarea>
+                        </div>
+                    </div>
                 </div>
 
                 {{-- المدعي --}}
@@ -179,7 +220,38 @@
 
     /* ── Réclamant = l'institution : on saisit la partie adverse à la place du « réclamant » ── */
     const blocAutre   = document.getElementById('bloc-autre-partie');
-    const champAutre  = document.getElementById('nom_autre_partie');
+    const blocAutreNouvelle = document.getElementById('bloc-autre-nouvelle');
+    const champIdAutre  = document.getElementById('id_autre_partie_hidden');
+    const champNomAutre = document.getElementById('nom_autre_partie_hidden');
+    const partiesAdverses = new Set(@json(($partiesAdverses ?? collect())->pluck('id')->map(fn ($i) => (string) $i)));
+
+    /* Liste de recherche : partie existante, sinon création (affiche alors ses champs d'information) */
+    const tsAutre = new TomSelect('#autre-partie-select', {
+        create: input => ({ value: input, text: input }),
+        persist: false,
+        maxOptions: 1000,
+        placeholder: 'ابحث عن الطرف الآخر أو اكتب اسمه...',
+        render: {
+            option_create: (data, escape) => `<div class="create">➕ إضافة طرف جديد باسم "${escape(data.input)}"</div>`,
+            no_results: () => '<div class="no-results">لا توجد نتائج</div>',
+        },
+        onItemAdd(value) {
+            const existe = partiesAdverses.has(String(value));
+            champIdAutre.value  = existe ? value : '';
+            champNomAutre.value = existe ? '' : value;
+            blocAutreNouvelle.classList.toggle('d-none', existe);
+        },
+        onItemRemove() {
+            champIdAutre.value = champNomAutre.value = '';
+            blocAutreNouvelle.classList.add('d-none');
+        },
+    });
+    // Retour après erreur de validation : nouvelle partie saisie mais non enregistrée
+    if (!champIdAutre.value && champNomAutre.value) {
+        tsAutre.addOption({ value: champNomAutre.value, text: champNomAutre.value });
+        tsAutre.setValue(champNomAutre.value, true);
+        blocAutreNouvelle.classList.remove('d-none');
+    }
     const nomsInstitution = @json(array_values(array_filter([$institution?->nom_partie, 'التعاون الوطني'])));
 
     function nomReclamantCourant() {
@@ -198,7 +270,6 @@
         const estInstitution = nom !== '' && nomsInstitution.some(n => nom.includes(n.trim()));
 
         blocAutre.classList.toggle('d-none', !estInstitution);
-        champAutre.required = estInstitution && !bloc.classList.contains('d-none');
 
         // Les 2 listes proposent « المشتكي » ou « الطرف الآخر » pour la valeur « reclamant »
         [roleDem, roleDef].forEach(sel => {
