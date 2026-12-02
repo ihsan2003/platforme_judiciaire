@@ -16,6 +16,11 @@
     $selDemandeur = old('role_demandeur', $roleDemandeurEnreg);
     $selDefendeur = old('role_defendeur', $selDemandeur === 'institution' ? 'reclamant' : 'institution');
     $libInstitution = $institution?->nom_partie ?? 'المؤسسة';
+    // Partie adverse déjà enregistrée (cas : le réclamant est l'institution) = celle des deux parties qui n'est pas l'institution
+    $autrePartieEnreg = $r
+        ? collect([$r->demandeur, $r->defendeur])->filter()->first(fn ($p) => ! $p->est_entraide)
+        : null;
+    $nomAutrePartie = old('nom_autre_partie', $autrePartieEnreg?->nom_partie);
 @endphp
 
 <div class="mb-2 d-none" id="bloc-dossier">
@@ -96,6 +101,24 @@
                     @enderror
                 </div>
 
+                {{-- الطرف الآخر : affiché seulement quand le réclamant est l'institution (التعاون الوطني) --}}
+                <div class="col-12 mt-2 d-none" id="bloc-autre-partie">
+                    <div class="alert alert-info small py-2 mb-2">
+                        <i class="bi bi-info-circle ms-1"></i>
+                        المشتكي هو المؤسسة نفسها : أدخل اسم الطرف الآخر في النزاع، وحدّد أدناه صفة كل طرف.
+                    </div>
+                    <label for="nom_autre_partie" class="form-label fw-semibold small">
+                        الطرف الآخر في النزاع <span class="text-danger">*</span>
+                    </label>
+                    <input type="text" name="nom_autre_partie" id="nom_autre_partie" maxlength="255"
+                           class="form-control form-control-sm @error('nom_autre_partie') is-invalid @enderror"
+                           value="{{ $nomAutrePartie }}"
+                           placeholder="اسم الشخص أو الشركة أو الجهة">
+                    @error('nom_autre_partie')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 {{-- المدعي --}}
                 <div class="col-6 mt-2">
                     <label for="role_demandeur" class="form-label fw-semibold small">المدعي</label>
@@ -153,6 +176,49 @@
     const roleDem = document.getElementById('role_demandeur');
     const roleDef = document.getElementById('role_defendeur');
     const opposé  = v => v === 'institution' ? 'reclamant' : 'institution';
+
+    /* ── Réclamant = l'institution : on saisit la partie adverse à la place du « réclamant » ── */
+    const blocAutre   = document.getElementById('bloc-autre-partie');
+    const champAutre  = document.getElementById('nom_autre_partie');
+    const nomsInstitution = @json(array_values(array_filter([$institution?->nom_partie, 'التعاون الوطني'])));
+
+    function nomReclamantCourant() {
+        const sel = document.getElementById('reclamant-select');
+        if (!sel) return '';
+        const ts = sel.tomselect;
+        if (ts) {
+            const v = ts.getValue();
+            return v ? (ts.options[v]?.text ?? '') : '';
+        }
+        return sel.options[sel.selectedIndex]?.text ?? '';
+    }
+
+    function majPartieAdverse() {
+        const nom = nomReclamantCourant().trim();
+        const estInstitution = nom !== '' && nomsInstitution.some(n => nom.includes(n.trim()));
+
+        blocAutre.classList.toggle('d-none', !estInstitution);
+        champAutre.required = estInstitution && !bloc.classList.contains('d-none');
+
+        // Les 2 listes proposent « المشتكي » ou « الطرف الآخر » pour la valeur « reclamant »
+        [roleDem, roleDef].forEach(sel => {
+            const opt = sel.querySelector('option[value="reclamant"]');
+            if (opt) opt.textContent = estInstitution ? 'الطرف الآخر' : 'المشتكي';
+        });
+    }
+
+    function brancherPartieAdverse() {
+        const sel = document.getElementById('reclamant-select');
+        if (sel) sel.addEventListener('change', majPartieAdverse);
+        if (selType) selType.addEventListener('change', majPartieAdverse);
+        majPartieAdverse();
+    }
+    // Les scripts de la page (TomSelect du réclamant) s'exécutent après celui-ci : on attend la fin du chargement
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', brancherPartieAdverse);
+    } else {
+        brancherPartieAdverse();
+    }
     roleDem.addEventListener('change', () => { roleDef.value = opposé(roleDem.value); });
     roleDef.addEventListener('change', () => { roleDem.value = opposé(roleDef.value); });
 

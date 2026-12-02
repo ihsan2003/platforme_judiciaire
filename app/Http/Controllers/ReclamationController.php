@@ -501,6 +501,42 @@ class ReclamationController extends Controller
     }
 
     /**
+     * Le nom donné est-il celui de l'institution (التعاون الوطني) ? Dans ce cas la réclamation
+     * est déposée PAR l'institution : la partie adverse ne peut plus être « le réclamant » et
+     * doit être saisie séparément (champ nom_autre_partie).
+     */
+    private function estNomInstitution(?string $nom): bool
+    {
+        $nom = trim((string) $nom);
+        if ($nom === '') {
+            return false;
+        }
+
+        $libelles = array_filter([
+            Partie::where('est_entraide', true)->value('nom_partie'),
+            'التعاون الوطني',
+        ]);
+
+        foreach ($libelles as $libelle) {
+            if (str_contains($nom, trim($libelle))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Le réclamant de la requête (existant ou nouveau) est-il l'institution ? */
+    private function reclamantEstInstitution(Request $request): bool
+    {
+        if ($request->filled('id_reclamant')) {
+            return $this->estNomInstitution(Reclamant::whereKey($request->input('id_reclamant'))->value('nom'));
+        }
+
+        return $this->estNomInstitution($request->input('nom_reclamant'));
+    }
+
+    /**
      * Règles de validation du bloc « dossier ».
      *
      *  - type judiciaire : درجة التقاضي، المحكمة et الشعبة sont obligatoires ;
@@ -532,6 +568,11 @@ class ReclamationController extends Controller
             // 2 valeurs seulement : l'institution (est_entraide) ou le réclamant, l'un en face de l'autre
             'role_demandeur'  => ['nullable', Rule::in(['institution', 'reclamant'])],
             'role_defendeur'  => ['nullable', Rule::in(['institution', 'reclamant']), 'different:role_demandeur'],
+            // Réclamant = l'institution : la partie adverse (l'autre côté du litige) est obligatoire
+            'nom_autre_partie' => [
+                $judiciaire && $this->reclamantEstInstitution($request) ? 'required' : 'nullable',
+                'string', 'max:255',
+            ],
         ];
     }
 
@@ -548,6 +589,7 @@ class ReclamationController extends Controller
             'role_demandeur.in'        => 'قيمة المدعي غير صالحة.',
             'role_defendeur.in'        => 'قيمة المدعى عليه غير صالحة.',
             'role_defendeur.different' => 'لا يمكن أن يكون المدعى عليه هو نفسه المدعي.',
+            'nom_autre_partie.required' => 'يرجى إدخال اسم الطرف الآخر في النزاع (المشتكي هو المؤسسة).',
         ];
     }
 
@@ -560,6 +602,7 @@ class ReclamationController extends Controller
             'id_type_affaire' => 'نوع القضية',
             'role_demandeur'  => 'المدعي',
             'role_defendeur'  => 'المدعى عليه',
+            'nom_autre_partie' => 'الطرف الآخر',
         ];
     }
 
@@ -576,7 +619,7 @@ class ReclamationController extends Controller
     private function champsDossier(array $validated, Request $request, Reclamant $reclamant, bool $modification = false): array
     {
         $cles = ['id_degre', 'id_tribunal', 'id_type_affaire', 'id_demandeur', 'id_defendeur', 'numero_reclamation'];
-        $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire', 'role_demandeur', 'role_defendeur'];
+        $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire', 'role_demandeur', 'role_defendeur', 'nom_autre_partie'];
 
         $estJudiciaire = (int) $validated['id_type_reclamation'] === TypeReclamation::idJudiciaire();
 
@@ -595,9 +638,14 @@ class ReclamationController extends Controller
         $roleDemandeur = $validated['role_demandeur']
             ?? ($roleDefendeur === 'institution' ? 'reclamant' : 'institution');
 
+        // Si le réclamant EST l'institution, « l'autre valeur » n'est pas le réclamant mais la partie adverse saisie
+        $reclamantInstitution = $this->estNomInstitution($reclamant->nom);
+
         $idPartie = fn (string $role) => $role === 'institution'
             ? $this->idInstitution()
-            : $this->partieDepuisReclamant($reclamant)->id;
+            : ($reclamantInstitution
+                ? $this->partieAdverse((string) ($validated['nom_autre_partie'] ?? ''))?->id
+                : $this->partieDepuisReclamant($reclamant)->id);
 
         return [
             'id_degre'        => $validated['id_degre'] ?? null,
@@ -607,6 +655,26 @@ class ReclamationController extends Controller
             'id_demandeur'    => $idPartie($roleDemandeur),
             'id_defendeur'    => $idPartie($roleDefendeur),
         ];
+    }
+
+    /**
+     * Partie adverse saisie à la main (cas : le réclamant est l'institution) : celle qui porte déjà
+     * ce nom (hors institution) ou, à défaut, une nouvelle Partie (personne physique par défaut,
+     * à compléter ensuite depuis sa fiche).
+     */
+    private function partieAdverse(string $nom): ?Partie
+    {
+        $nom = trim(preg_replace('/\s+/u', ' ', $nom));
+        if ($nom === '') {
+            return null;
+        }
+
+        return Partie::where('nom_partie', $nom)->where('est_entraide', false)->first()
+            ?? Partie::create([
+                'nom_partie'         => $nom,
+                'type_personne'      => 'ذاتي',
+                'identifiant_unique' => null,
+            ]);
     }
 
     /** Id de la partie « institution » (parties.est_entraide = true), s'il y en a une. */
