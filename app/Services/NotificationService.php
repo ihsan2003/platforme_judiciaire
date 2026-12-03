@@ -253,7 +253,7 @@ class NotificationService
     {
         $count = 0;
 
-        $reclamations = Reclamation::with(['reclamant', 'statut'])
+        $reclamations = Reclamation::with(['partieReclamant', 'statut'])
             ->enAttente()
             // Aucune action depuis SEUIL_RECLAMATION_JOURS jours
             ->whereDoesntHave('actions', function ($q) {
@@ -266,7 +266,7 @@ class NotificationService
 
             $joursAttente = $reclamation->date_reception->diffInDays(today());
 
-            $nom = $reclamation->reclamant?->nom ?? 'غير معروف';
+            $nom = $reclamation->partieReclamant?->nom_partie ?? 'غير معروف';
 
             $statut = $reclamation->statut?->statut_reclamation ?? '?';
 

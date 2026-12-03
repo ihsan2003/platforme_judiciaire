@@ -51,29 +51,8 @@
                 <div class="col-md-4">
                     <div class="card border-0 shadow-sm mb-4">
                         <div class="card-body pt-0">
-                            <div class="mb-2 mt-3">
-
-                                <label class="form-label fw-semibold small">
-                                    المشتكي <span class="text-danger">*</span>
-                                </label>
-
-                                <select id="reclamant-select" class="form-select @error('id_reclamant') is-invalid @enderror">
-                                    <option value=""></option>
-                                    @foreach($reclamants as $r)
-                                        <option value="{{ $r->id }}"
-                                            @selected(old('id_reclamant', $reclamation->id_reclamant) == $r->id)>
-                                            {{ $r->nom }}
-                                        </option>
-                                    @endforeach
-                                </select>
-
-                                <input type="hidden" name="id_reclamant" id="id_reclamant_hidden"
-                                    value="{{ old('id_reclamant', $reclamation->id_reclamant) }}">
-
-                                @error('id_reclamant')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-
+                            <div class="mb-3 mt-3">
+                                @include('reclamations._parties_bloc', ['colParties' => 'col-12'])
                             </div>
 
                             <div>
@@ -145,30 +124,4 @@
         border-left: 0 !important;
     }
 </style>
-@endpush
-
-@push('scripts')
-<script>
-(function () {
-    const reclamants = @json($reclamants->keyBy('id'));
-    const champIdReclamant = document.getElementById('id_reclamant_hidden');
-
-    const tomSelect = new TomSelect('#reclamant-select', {
-        persist: false,
-        placeholder: 'ابحث عن مشتكي...',
-        onItemAdd: function (value) {
-            champIdReclamant.value = value;
-        },
-        onItemRemove: function () {
-            champIdReclamant.value = '';
-        }
-    });
-
-    // Pré-sélection : priorité à old() (retour après erreur), sinon le réclamant actuel
-    const valeurInitiale = '{{ old('id_reclamant', $reclamation->id_reclamant) }}';
-    if (valeurInitiale) {
-        tomSelect.setValue(valeurInitiale);
-    }
-})();
-</script>
 @endpush

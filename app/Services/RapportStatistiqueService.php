@@ -733,7 +733,7 @@ class RapportStatistiqueService
     // توزيع الشكايات حسب الجهة المحيلة
     //
     // Classée d'après le type du réclamant lui-même
-    // (reclamations.id_reclamant -> reclamants.id_type_reclamant ->
+    // (reclamations.id_type_reclamant ->
     // type_reclamants.type_reclamant), et non plus d'après la
     // structure de traitement de la réclamation. Chaque réclamation
     // n'a qu'un seul réclamant, donc pas besoin de distinct().
@@ -745,8 +745,7 @@ class RapportStatistiqueService
     protected function statistiquesReclamationsParJiha(): array
     {
         $rows = DB::table('reclamations')
-            ->join('reclamants', 'reclamants.id', '=', 'reclamations.id_reclamant')
-            ->join('type_reclamants', 'type_reclamants.id', '=', 'reclamants.id_type_reclamant')
+            ->join('type_reclamants', 'type_reclamants.id', '=', 'reclamations.id_type_reclamant')
             ->whereBetween('reclamations.date_reception', [$this->debut, $this->fin])
             ->select('type_reclamants.type_reclamant as type')
             ->get();
@@ -839,10 +838,10 @@ class RapportStatistiqueService
         $pctTraitees = round(((int) $g['recl_traitees'] / $total) * 100, 1);
 
         $topReclamant = DB::table('reclamations')
-            ->join('reclamants', 'reclamants.id', '=', 'reclamations.id_reclamant')
+            ->join('parties', 'parties.id', '=', 'reclamations.id_partie_reclamant')
             ->whereBetween('reclamations.date_reception', [$this->debut, $this->fin])
-            ->select('reclamants.nom', DB::raw('count(distinct reclamations.id) as nombre'))
-            ->groupBy('reclamants.nom')
+            ->select('parties.nom_partie as nom', DB::raw('count(distinct reclamations.id) as nombre'))
+            ->groupBy('parties.nom_partie')
             ->orderByDesc('nombre')
             ->first();
 

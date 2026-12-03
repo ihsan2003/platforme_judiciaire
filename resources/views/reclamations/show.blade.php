@@ -50,7 +50,7 @@
                             {{ $reclamation->typeReclamation?->type_reclamation ?? 'نوع غير محدد' }}
                         </span>
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                            {{ $reclamation->reclamant?->typeReclamant?->type_reclamant ?? '—' }}
+                            {{ $reclamation->typeReclamant?->type_reclamant ?? '—' }}
                         </span>
                     </div>
                 </div>
@@ -144,21 +144,21 @@
                     <div class="card-body">
                         <dl class="row mb-0 small">
                             <dt class="col-5 text-muted fw-semibold">الاسم</dt>
-                            <dd class="col-7 fw-semibold">{{ $reclamation->reclamant?->nom ?? '—' }}</dd>
+                            <dd class="col-7 fw-semibold">{{ $reclamation->partieReclamant?->nom_partie ?? '—' }}</dd>
 
                             <dt class="col-5 text-muted fw-semibold">النوع</dt>
                             <dd class="col-7">
                                 <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                                    {{ $reclamation->reclamant?->typeReclamant?->type_reclamant ?? '—' }}
+                                    {{ $reclamation->typeReclamant?->type_reclamant ?? '—' }}
                                 </span>
                             </dd>
 
                             <dt class="col-5 text-muted fw-semibold">الهاتف</dt>
                             <dd class="col-7">
-                                @if($reclamation->reclamant?->telephone)
-                                    <a href="tel:{{ $reclamation->reclamant->telephone }}" class="text-decoration-none">
+                                @if($reclamation->partieReclamant?->telephone)
+                                    <a href="tel:{{ $reclamation->partieReclamant->telephone }}" class="text-decoration-none">
                                         <i class="bi bi-telephone me-1 text-muted"></i>
-                                        {{ $reclamation->reclamant->telephone }}
+                                        {{ $reclamation->partieReclamant->telephone }}
                                     </a>
                                 @else
                                     <span class="text-muted fst-italic">غير متوفر</span>
@@ -167,10 +167,10 @@
 
                             <dt class="col-5 text-muted fw-semibold">البريد الإلكتروني</dt>
                             <dd class="col-7">
-                                @if($reclamation->reclamant?->email)
-                                    <a href="mailto:{{ $reclamation->reclamant->email }}" class="text-decoration-none">
+                                @if($reclamation->partieReclamant?->email)
+                                    <a href="mailto:{{ $reclamation->partieReclamant->email }}" class="text-decoration-none">
                                         <i class="bi bi-envelope me-1 text-muted"></i>
-                                        {{ $reclamation->reclamant->email }}
+                                        {{ $reclamation->partieReclamant->email }}
                                     </a>
                                 @else
                                     <span class="text-muted fst-italic">غير متوفر</span>
@@ -179,7 +179,16 @@
 
                             <dt class="col-5 text-muted fw-semibold">العنوان</dt>
                             <dd class="col-7">
-                                {{ $reclamation->reclamant?->adresse ?? '—' }}
+                                {{ $reclamation->partieReclamant?->adresse ?? '—' }}
+                            </dd>
+
+                            <dt class="col-5 text-muted fw-semibold">الطرف الآخر</dt>
+                            <dd class="col-7 fw-semibold">
+                                @if($reclamation->partieContre)
+                                    <a href="{{ route('parties.show', $reclamation->partieContre) }}" class="text-decoration-none">{{ $reclamation->partieContre->nom_partie }}</a>
+                                @else
+                                    —
+                                @endif
                             </dd>
                         </dl>
                     </div>
@@ -230,7 +239,6 @@
                             <input type="hidden" name="date_reception" value="{{ $reclamation->date_reception?->format('Y-m-d') }}">
                             <input type="hidden" name="details" value="{{ $reclamation->details }}">
                             <input type="hidden" name="id_type_reclamation" value="{{ $reclamation->id_type_reclamation }}">
-                            <input type="hidden" name="id_reclamant" value="{{ $reclamation->id_reclamant }}">
                             {{-- Changement rapide : n'exige pas les champs obligatoires (voir estChangementStatutRapide()) --}}
                             <input type="hidden" name="statut_rapide" value="1">
                             {{-- Conserver la localisation : update() la réécrit à chaque appel --}}
@@ -278,7 +286,7 @@
                             <dd class="col-7 fw-semibold">{{ $reclamation->demandeur?->nom_partie ?? '—' }}</dd>
 
                             <dt class="col-5 text-muted fw-semibold">المدعى عليه</dt>
-                            <dd class="col-7 fw-semibold mb-0">{{ $reclamation->defendeur?->nom_partie ?? $reclamation->reclamant?->nom ?? '—' }}</dd>
+                            <dd class="col-7 fw-semibold mb-0">{{ $reclamation->defendeur?->nom_partie ?? $reclamation->partieReclamant?->nom_partie ?? '—' }}</dd>
                         </dl>
                     </div>
                 </div>

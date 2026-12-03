@@ -276,19 +276,19 @@
 
                     <td class="pe-3">
                         <div class="fw-semibold">
-                            {{ $reclamation->reclamant?->nom ?? '—' }}
+                            {{ $reclamation->partieReclamant?->nom_partie ?? '—' }}
                         </div>
 
-                        @if($reclamation->reclamant?->email)
+                        @if($reclamation->partieReclamant?->email)
                             <div class="text-muted small">
-                                {{ $reclamation->reclamant->email }}
+                                {{ $reclamation->partieReclamant->email }}
                             </div>
                         @endif
                     </td>
 
                     <td>
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                            {{ $reclamation->reclamant?->typeReclamant?->type_reclamant ?? '—' }}
+                            {{ $reclamation->typeReclamant?->type_reclamant ?? '—' }}
                         </span>
                     </td>
 

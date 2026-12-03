@@ -7,15 +7,11 @@
     $selDegre      = old('id_degre', $r?->id_degre);
     $selTribunal   = old('id_tribunal', $r?->id_tribunal);
     $selAffaire    = old('id_type_affaire', $r?->id_type_affaire);
-    // المدعي / المدعى عليه : 2 valeurs seulement, toujours opposées l'une à l'autre
-    //   'institution' = la partie est_entraide, 'reclamant' = le réclamant (المشتكي)
-    //   Défauts : المدعي = institution, المدعى عليه = réclamant
-    $roleDemandeurEnreg = $r?->id_demandeur
-        ? ((int) $r->id_demandeur === (int) ($institution?->id) ? 'institution' : 'reclamant')
-        : 'institution';
-    $selDemandeur = old('role_demandeur', $roleDemandeurEnreg);
-    $selDefendeur = old('role_defendeur', $selDemandeur === 'institution' ? 'reclamant' : 'institution');
-    $libInstitution = $institution?->nom_partie ?? 'المؤسسة';
+    // صفة المشتكي : مدعي / مدعى عليه. Enregistrée : المدعي = le المشتكي ? Défaut : مدعي si le المشتكي est l'institution
+    $roleEnreg = $r?->id_demandeur
+        ? ((int) $r->id_demandeur === (int) $r->id_partie_reclamant ? 'demandeur' : 'defendeur')
+        : null;
+    $selRole = old('role_reclamant', $roleEnreg);
 @endphp
 
 <div class="mb-2 d-none" id="bloc-dossier">
@@ -96,33 +92,15 @@
                     @enderror
                 </div>
 
-                {{-- الطرف الآخر : ici dans la page de modification ; dans la création il est placé à côté du المشتكي --}}
-                @unless($contrePartieExterne ?? false)
-                    @include('reclamations._contre_partie')
-                @endunless
-
-                {{-- المدعي --}}
-                <div class="col-6 mt-2">
-                    <label for="role_demandeur" class="form-label fw-semibold small">المدعي</label>
-                    <select name="role_demandeur" id="role_demandeur"
-                            class="form-select form-select-sm @error('role_demandeur') is-invalid @enderror">
-                        <option value="institution" @selected($selDemandeur === 'institution')>{{ $libInstitution }}</option>
-                        <option value="reclamant"   @selected($selDemandeur === 'reclamant')>المشتكي</option>
+                {{-- صفة المشتكي : المشتكي et الطرف الآخر sont choisis dans « أطراف الشكاية » ; l'autre prend le rôle opposé --}}
+                <div class="col-12 mt-2">
+                    <label for="role_reclamant" class="form-label fw-semibold small">صفة المشتكي في الدعوى</label>
+                    <select name="role_reclamant" id="role_reclamant"
+                            class="form-select form-select-sm @error('role_reclamant') is-invalid @enderror">
+                        <option value="demandeur" @selected($selRole === 'demandeur')>المدعي (الطرف الآخر : المدعى عليه)</option>
+                        <option value="defendeur" @selected($selRole === 'defendeur')>المدعى عليه (الطرف الآخر : المدعي)</option>
                     </select>
-                    @error('role_demandeur')
-                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                    @enderror
-                </div>
-
-                {{-- المدعى عليه --}}
-                <div class="col-6 mt-2">
-                    <label for="role_defendeur" class="form-label fw-semibold small">المدعى عليه</label>
-                    <select name="role_defendeur" id="role_defendeur"
-                            class="form-select form-select-sm @error('role_defendeur') is-invalid @enderror">
-                        <option value="institution" @selected($selDefendeur === 'institution')>{{ $libInstitution }}</option>
-                        <option value="reclamant"   @selected($selDefendeur === 'reclamant')>المشتكي</option>
-                    </select>
-                    @error('role_defendeur')
+                    @error('role_reclamant')
                         <div class="invalid-feedback d-block">{{ $message }}</div>
                     @enderror
                 </div>
@@ -154,110 +132,26 @@
     const opts = { allowEmptyOption: true, maxOptions: 1000, closeAfterSelect: true };
     const tsTribunal  = new TomSelect('#id_tribunal',  { ...opts, placeholder: 'ابحث عن المحكمة...' });
 
-    /* ── المدعي / المدعى عليه : toujours opposés (institution ⇄ المشتكي) ── */
-    const roleDem = document.getElementById('role_demandeur');
-    const roleDef = document.getElementById('role_defendeur');
-    const opposé  = v => v === 'institution' ? 'reclamant' : 'institution';
+    /* ── صفة المشتكي : valeur par défaut selon le المشتكي (l'institution est généralement المدعي) ── */
+    const selRole = document.getElementById('role_reclamant');
+    let roleModifie = {{ $selRole ? 'true' : 'false' }};   // une valeur déjà choisie/enregistrée n'est plus écrasée
+    selRole.addEventListener('change', () => { roleModifie = true; });
 
-    /* ── Réclamant = l'institution : on saisit la partie adverse à la place du « réclamant » ── */
-    const blocAutre   = document.getElementById('bloc-autre-partie');
-    const blocAutreNouvelle = document.getElementById('bloc-autre-nouvelle');
-    const champIdAutre  = document.getElementById('id_autre_partie_hidden');
-    const champNomAutre = document.getElementById('nom_autre_partie_hidden');
-    const INSTITUTION_AUTO = '__institution__';
-    const partiesAdverses = new Set(@json(($partiesAdverses ?? collect())->pluck('id')->map(fn ($i) => (string) $i)));
-
-    /* Liste de recherche : partie existante, sinon création (affiche alors ses champs d'information) */
-    const tsAutre = new TomSelect('#autre-partie-select', {
-        create: input => ({ value: input, text: input }),
-        persist: false,
-        maxOptions: 1000,
-        placeholder: 'ابحث عن الطرف الآخر أو اكتب اسمه...',
-        render: {
-            option_create: (data, escape) => `<div class="create">➕ إضافة طرف جديد باسم "${escape(data.input)}"</div>`,
-            no_results: () => '<div class="no-results">لا توجد نتائج</div>',
-        },
-        onItemAdd(value) {
-            if (value === INSTITUTION_AUTO) return;
-            const existe = partiesAdverses.has(String(value));
-            champIdAutre.value  = existe ? value : '';
-            champNomAutre.value = existe ? '' : value;
-            blocAutreNouvelle.classList.toggle('d-none', existe);
-        },
-        onItemRemove() {
-            champIdAutre.value = champNomAutre.value = '';
-            blocAutreNouvelle.classList.add('d-none');
-        },
-    });
-    // Retour après erreur de validation : nouvelle partie saisie mais non enregistrée
-    if (!champIdAutre.value && champNomAutre.value) {
-        tsAutre.addOption({ value: champNomAutre.value, text: champNomAutre.value });
-        tsAutre.setValue(champNomAutre.value, true);
-        blocAutreNouvelle.classList.remove('d-none');
+    function majRoleParDefaut() {
+        if (roleModifie || typeof window.reclamantEstInstitution !== 'function') return;
+        selRole.value = window.reclamantEstInstitution() ? 'demandeur' : 'defendeur';
     }
-    const nomsInstitution = @json(array_values(array_filter([$institution?->nom_partie, 'التعاون الوطني'])));
+    document.addEventListener('parties:change', majRoleParDefaut);
 
-    function nomReclamantCourant() {
-        const sel = document.getElementById('reclamant-select');
-        if (!sel) return '';
-        const ts = sel.tomselect;
-        if (ts) {
-            const v = ts.getValue();
-            return v ? (ts.options[v]?.text ?? '') : '';
-        }
-        return sel.options[sel.selectedIndex]?.text ?? '';
+    /* الطرف الآخر est obligatoire pour les شكايات القضائية (l'étoile suit le type de réclamation) */
+    function majEtoileContre() {
+        const etoile = document.getElementById('etoile-contre');
+        if (etoile) etoile.classList.toggle('d-none', bloc.classList.contains('d-none'));
     }
-
-    /* Champ « الطرف الآخر » (شكايات قضائية seulement) :
-       - المشتكي = l'institution  → on choisit / crée la partie adverse (obligatoire) ;
-       - sinon                     → la partie adverse est l'institution elle-même : champ verrouillé. */
-    function majPartieAdverse() {
-        const nom = nomReclamantCourant().trim();
-        const estInstitution = nom !== '' && nomsInstitution.some(n => nom.includes(n.trim()));
-        const judiciaire = !bloc.classList.contains('d-none');
-
-        blocAutre.classList.toggle('d-none', !judiciaire);
-        if (!judiciaire) blocAutreNouvelle.classList.add('d-none');
-
-        const etoile = document.getElementById('autre-partie-etoile');
-        if (etoile) etoile.classList.toggle('d-none', !estInstitution);
-
-        if (estInstitution) {
-            tsAutre.unlock();
-            if (tsAutre.getValue() === INSTITUTION_AUTO) {
-                tsAutre.clear(true);
-                champIdAutre.value = champNomAutre.value = '';
-            }
-        } else if (judiciaire && nom !== '') {
-            champIdAutre.value = champNomAutre.value = '';
-            blocAutreNouvelle.classList.add('d-none');
-            tsAutre.clear(true);
-            tsAutre.addOption({ value: INSTITUTION_AUTO, text: nomsInstitution[0] });
-            tsAutre.setValue(INSTITUTION_AUTO, true);
-            tsAutre.lock();
-        }
-
-        // Les 2 listes proposent « المشتكي » ou « الطرف الآخر » pour la valeur « reclamant »
-        [roleDem, roleDef].forEach(sel => {
-            const opt = sel.querySelector('option[value="reclamant"]');
-            if (opt) opt.textContent = estInstitution ? 'الطرف الآخر' : 'المشتكي';
-        });
-    }
-
-    function brancherPartieAdverse() {
-        const sel = document.getElementById('reclamant-select');
-        if (sel) sel.addEventListener('change', majPartieAdverse);
-        if (selType) selType.addEventListener('change', majPartieAdverse);
-        majPartieAdverse();
-    }
-    // Les scripts de la page (TomSelect du réclamant) s'exécutent après celui-ci : on attend la fin du chargement
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', brancherPartieAdverse);
-    } else {
-        brancherPartieAdverse();
-    }
-    roleDem.addEventListener('change', () => { roleDef.value = opposé(roleDem.value); });
-    roleDef.addEventListener('change', () => { roleDem.value = opposé(roleDef.value); });
+    if (selType) selType.addEventListener('change', majEtoileContre);
+    majEtoileContre();
+    // Les scripts du bloc des parties s'exécutent plus tard : valeur par défaut une fois la page chargée
+    document.addEventListener('DOMContentLoaded', majRoleParDefaut);
 
     /* ── Les tribunaux proposés dépendent de la درجة choisie ── */
     function filtrerTribunaux() {

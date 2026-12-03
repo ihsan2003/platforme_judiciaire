@@ -5,7 +5,6 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\ImporteDepuisExcel;
 use App\Models\ActionReclamation;
 use App\Models\DegreeJuridiction;
-use App\Models\Reclamant;
 use App\Models\Reclamation;
 use App\Models\ReclamationJugement;
 use App\Models\StatutReclamation;
@@ -142,15 +141,17 @@ class ImportReclamationsExcel extends Command
         $statut = StatutReclamation::where('statut_reclamation', 'قيد المعالجة')->value('id')
             ?? throw new RuntimeException("Statut de réclamation « قيد المعالجة » introuvable");
 
-        $reclamant = Reclamant::firstOrCreate(
-            ['nom' => $nomReclamant],
-            ['id_type_reclamant' => $typeReclamant->id]
-        );
+        // المشتكي = la partie qui n'est pas l'institution (convention : المدعى عليه), الطرف الآخر = l'autre
+        $partieReclamant = ($defendeur && ! $defendeur->est_entraide) ? $defendeur
+            : (($demandeur && ! $demandeur->est_entraide) ? $demandeur : ($defendeur ?? $demandeur));
+        $partieContre = ($partieReclamant && $demandeur && $partieReclamant->id === $demandeur->id) ? $defendeur : $demandeur;
 
         $degre = $tribunal?->id_degre ?? DegreeJuridiction::premierDegre()?->id;
 
         $reclamation = new Reclamation([
-            'id_reclamant'          => $reclamant->id,
+            'id_partie_reclamant'   => $partieReclamant?->id,
+            'id_partie_contre'      => $partieContre?->id,
+            'id_type_reclamant'     => $typeReclamant->id,
             'id_type_reclamation'   => $typeReclamation,
             'objet'                 => $objet,
             'numero_reclamation'    => $numeroSaisi,

@@ -9,7 +9,6 @@ use App\Models\Partie;
 use App\Models\Province;
 use App\Models\Region;
 use App\Models\Reclamation;
-use App\Models\Reclamant;
 use App\Models\TypeJugement;
 use App\Models\StatutReclamation;
 use App\Models\TypeReclamant;
@@ -43,22 +42,22 @@ class ReclamationController extends Controller
     public function index(Request $request)
     {
         $reclamations = Reclamation::with([
-                'reclamant.typeReclamant',
+                'partieReclamant',
+                'typeReclamant',
                 'typeReclamation',
                 'statut',
                 'actions' => fn($q) => $q->latest()->limit(1),
             ])
             ->when($request->statut,   fn($q, $v) => $q->whereHas('statut', fn($q) => $q->where('id', $v)))
-            ->when($request->type_reclamant, fn($q, $v) =>
-                $q->whereHas('reclamant', fn($q) => $q->where('id_type_reclamant', $v))
-            )
+            ->when($request->type_reclamant, fn($q, $v) => $q->where('id_type_reclamant', $v))
             ->when($request->type_reclamation, fn($q, $v) => $q->where('id_type_reclamation', $v))
             ->when($request->search, fn($q, $v) =>
                 $q->where(fn($q) =>
                     $q->where('objet', 'like', "%{$v}%")
                       ->orWhere('numero_reclamation', 'like', "%{$v}%")
-                      ->orWhereHas('reclamant', fn($q) => $q->where('nom', 'like', "%{$v}%"))
-                      ->orWhereHas('reclamant', fn($q) => $q->where('email', 'like', "%{$v}%"))
+                      ->orWhereHas('partieReclamant', fn($q) => $q->where('nom_partie', 'like', "%{$v}%"))
+                      ->orWhereHas('partieReclamant', fn($q) => $q->where('email', 'like', "%{$v}%"))
+                      ->orWhereHas('partieContre', fn($q) => $q->where('nom_partie', 'like', "%{$v}%"))
                 )
             )
             ->when($request->date_debut, fn($q, $v) => $q->where('date_reception', '>=', $v))
@@ -88,14 +87,13 @@ class ReclamationController extends Controller
                     $dir
                 ),
                 'reclamant' => fn($q, $dir) => $q->orderBy(
-                    Reclamant::select('nom')
-                        ->whereColumn('reclamants.id', 'reclamations.id_reclamant'),
+                    Partie::select('nom_partie')
+                        ->whereColumn('parties.id', 'reclamations.id_partie_reclamant'),
                     $dir
                 ),
                 'type' => fn($q, $dir) => $q->orderBy(
                     TypeReclamant::select('type_reclamant')
-                        ->join('reclamants', 'reclamants.id_type_reclamant', '=', 'type_reclamants.id')
-                        ->whereColumn('reclamants.id', 'reclamations.id_reclamant'),
+                        ->whereColumn('type_reclamants.id', 'reclamations.id_type_reclamant'),
                     $dir
                 ),
             ], 'date', 'desc')
@@ -134,11 +132,10 @@ class ReclamationController extends Controller
         $typesReclamant   = TypeReclamant::orderBy('type_reclamant')->get();
         $statuts          = StatutReclamation::orderBy('statut_reclamation')->get();
         $typesReclamation = TypeReclamation::orderBy('type_reclamation')->get();
-        $reclamants       = Reclamant::orderBy('nom')->get();
         $typesDocuments   = TypeDocument::orderBy('type_document')->get();
 
         return view('reclamations.create', $this->donneesLocalisation() + $this->donneesDossier() + compact(
-            'typesReclamant', 'statuts', 'typesReclamation', 'reclamants', 'typesDocuments'
+            'typesReclamant', 'statuts', 'typesReclamation', 'typesDocuments'
         ));
     }
 
@@ -148,13 +145,6 @@ class ReclamationController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            // Réclamant (existant si id_reclamant fourni, sinon nouveau via nom_reclamant)
-            'id_reclamant'        => 'nullable|exists:reclamants,id',
-            'nom_reclamant'       => 'required_without:id_reclamant|nullable|string|max:255',
-            'id_type_reclamant'   => 'required_without:id_reclamant|nullable|exists:type_reclamants,id',
-            'telephone_reclamant' => ['nullable', 'regex:/^(\+212|00212|0)(5|6|7)[0-9]{8}$/'],
-            'email_reclamant'     => 'nullable|email|max:255',
-            'adresse_reclamant'   => 'nullable|string|max:500',
             // Réclamation
             'objet'              => 'required|string|max:500',
             'numero_reclamation' => 'nullable|string|max:50',
@@ -164,24 +154,15 @@ class ReclamationController extends Controller
 
             'document'           => 'nullable|file|max:10240',
             'id_type_document'   => 'nullable|exists:type_documents,id',
-        ] + $this->reglesLocalisation($request) + $this->reglesDossier($request),
-          $this->messagesDossier() + $this->messagesLocalisation(),
-          $this->attributsDossier() + $this->attributsLocalisation());
+        ] + $this->reglesParties($request) + $this->reglesLocalisation($request) + $this->reglesDossier($request),
+          $this->messagesParties() + $this->messagesDossier() + $this->messagesLocalisation(),
+          $this->attributsParties() + $this->attributsDossier() + $this->attributsLocalisation());
 
         DB::transaction(function () use ($validated, $request) {
 
-            // Réclamant existant sélectionné, ou nouveau réclamant à créer
-            if (!empty($validated['id_reclamant'])) {
-                $reclamant = Reclamant::findOrFail($validated['id_reclamant']);
-            } else {
-                $reclamant = Reclamant::create([
-                    'nom'               => $validated['nom_reclamant'],
-                    'id_type_reclamant' => $validated['id_type_reclamant'],
-                    'telephone'         => $validated['telephone_reclamant'] ?? null,
-                    'email'             => $validated['email_reclamant'] ?? null,
-                    'adresse'           => $validated['adresse_reclamant'] ?? null,
-                ]);
-            }
+            // المشتكي et الطرف الآخر : parties existantes, sinon créées avec les informations saisies
+            $partieReclamant = $this->resoudrePartie($validated, 'reclamant');
+            $partieContre    = $this->resoudrePartie($validated, 'contre');
 
             // Statut automatique = "قيد المعالجة" (En traitement)
             $statutId = StatutReclamation::where('statut_reclamation', 'قيد المعالجة')->first()?->id
@@ -189,7 +170,9 @@ class ReclamationController extends Controller
                 ?? StatutReclamation::first()?->id;
 
             $reclamation = Reclamation::create([
-                'id_reclamant'          => $reclamant->id,
+                'id_partie_reclamant'   => $partieReclamant?->id,
+                'id_partie_contre'      => $partieContre?->id,
+                'id_type_reclamant'     => $validated['id_type_reclamant'] ?? null,
                 'id_type_reclamation'   => $validated['id_type_reclamation'],
                 'objet'                 => $validated['objet'],
                 'date_reception'        => $validated['date_reception'],
@@ -197,7 +180,7 @@ class ReclamationController extends Controller
                 'details'               => $validated['details'] ?? null,
                 'id_province'           => $validated['id_province'] ?? null,
                 'id_commune'            => $validated['id_commune'] ?? null,
-            ] + $this->champsDossier($validated, $request, $reclamant));
+            ] + $this->champsDossier($validated, $request, $partieReclamant, $partieContre));
 
             // Upload document joint (optionnel)
             if ($request->hasFile('document')) {
@@ -234,7 +217,7 @@ class ReclamationController extends Controller
     public function show(Reclamation $reclamation)
     {
         $reclamation->load([
-            'reclamant.typeReclamant',
+            'partieReclamant', 'partieContre', 'typeReclamant',
             'typeReclamation',
             'statut',
             'province.region',
@@ -291,16 +274,11 @@ class ReclamationController extends Controller
     {
         // Charger les relations nécessaires
         $reclamation->load([
-            'reclamant.typeReclamant',
+            'partieReclamant', 'partieContre', 'typeReclamant',
             'typeReclamation',
             'statut',
             'province',
         ]);
-
-        // Tous les réclamants avec leur type (nécessaire pour TomSelect)
-        $reclamants = Reclamant::with('typeReclamant')
-            ->orderBy('nom')
-            ->get();
 
         $typesReclamant = TypeReclamant::orderBy('type_reclamant')->get();
 
@@ -311,7 +289,6 @@ class ReclamationController extends Controller
 
         return view('reclamations.edit', $this->donneesLocalisation($reclamation) + $this->donneesDossier() + compact(
             'reclamation',
-            'reclamants',
             'typesReclamant',
             'statuts',
             'typesReclamation'
@@ -334,23 +311,29 @@ class ReclamationController extends Controller
             'details'               => 'nullable|string',
             'id_statut_reclamation' => 'required|exists:statut_reclamations,id',
 
-            // Réclamant
-            'id_reclamant'          => 'required|exists:reclamants,id',
-
-        ] + $this->reglesLocalisation($request) + $this->reglesDossier($request),
-          $this->messagesDossier() + $this->messagesLocalisation(),
-          $this->attributsDossier() + $this->attributsLocalisation());
+        ] + $this->reglesParties($request) + $this->reglesLocalisation($request) + $this->reglesDossier($request),
+          $this->messagesParties() + $this->messagesDossier() + $this->messagesLocalisation(),
+          $this->attributsParties() + $this->attributsDossier() + $this->attributsLocalisation());
 
 
         DB::transaction(function () use ($validated, $reclamation, $request) {
 
-            $reclamant = Reclamant::findOrFail($validated['id_reclamant']);
-
+            // Changement rapide de statut (fiche) : المشتكي / الطرف الآخر ne sont pas dans la requête → inchangés
+            $parties = [];
+            $partieReclamant = $reclamation->partieReclamant;
+            $partieContre    = $reclamation->partieContre;
+            if ($this->requeteContientParties($request)) {
+                $partieReclamant = $this->resoudrePartie($validated, 'reclamant');
+                $partieContre    = $this->resoudrePartie($validated, 'contre');
+                $parties = [
+                    'id_partie_reclamant' => $partieReclamant?->id,
+                    'id_partie_contre'    => $partieContre?->id,
+                    'id_type_reclamant'   => $validated['id_type_reclamant'] ?? null,
+                ];
+            }
 
             // Mise à jour de la réclamation
             $reclamation->update([
-
-                'id_reclamant'          => $validated['id_reclamant'],
 
                 'objet'                 => $validated['objet'],
 
@@ -366,7 +349,7 @@ class ReclamationController extends Controller
 
                 'id_commune'            => $validated['id_commune'] ?? null,
 
-            ] + $this->champsDossier($validated, $request, $reclamant, modification: true));
+            ] + $parties + $this->champsDossier($validated, $request, $partieReclamant, $partieContre, modification: true));
 
 
         });
@@ -480,13 +463,106 @@ class ReclamationController extends Controller
     }
 
     // ─────────────────────────────────────────
+    // PARTIES : المشتكي et الطرف الآخر (table parties)
+    // ─────────────────────────────────────────
+
+    /** Parties proposées dans les listes de recherche (l'institution comprise). */
+    private function donneesParties(): array
+    {
+        return [
+            'parties' => Partie::orderBy('nom_partie')->get(['id', 'nom_partie', 'est_entraide']),
+        ];
+    }
+
+    /** La requête contient-elle les champs المشتكي / الطرف الآخر ? (absents lors d'un changement rapide de statut) */
+    private function requeteContientParties(Request $request): bool
+    {
+        return $request->hasAny([
+            'id_partie_reclamant', 'nom_partie_reclamant', 'id_partie_contre', 'nom_partie_contre', 'id_type_reclamant',
+        ]);
+    }
+
+    private function reglesParties(Request $request): array
+    {
+        if ($this->estChangementStatutRapide($request)) {
+            return [];
+        }
+
+        $judiciaire = TypeReclamation::idJudiciaire() !== null
+            && (int) $request->input('id_type_reclamation') === (int) TypeReclamation::idJudiciaire();
+
+        $regle = fn (string $suffixe, bool $obligatoire) => [
+            "id_partie_{$suffixe}"      => ['nullable', 'integer', 'exists:parties,id'],
+            "nom_partie_{$suffixe}"     => [$obligatoire ? "required_without:id_partie_{$suffixe}" : 'nullable', 'nullable', 'string', 'max:255'],
+            "type_personne_{$suffixe}"  => ['nullable', Rule::in(['ذاتي', 'اعتباري'])],
+            "telephone_{$suffixe}"      => ['nullable', 'regex:/^(\+212|00212|0)(5|6|7)[0-9]{8}$/'],
+            "email_{$suffixe}"          => ['nullable', 'email', 'max:255'],
+            "adresse_{$suffixe}"        => ['nullable', 'string', 'max:500'],
+        ];
+
+        return $regle('reclamant', true)
+            + $regle('contre', $judiciaire)
+            + ['id_type_reclamant' => ['required', 'exists:type_reclamants,id']];
+    }
+
+    private function messagesParties(): array
+    {
+        return [
+            'nom_partie_reclamant.required_without' => 'يرجى اختيار المشتكي أو إدخال اسمه.',
+            'nom_partie_contre.required_without'    => 'يرجى اختيار الطرف الآخر أو إدخال اسمه.',
+            'id_type_reclamant.required'            => 'يرجى اختيار نوع المشتكي.',
+            'telephone_reclamant.regex'             => 'رقم هاتف المشتكي غير صالح.',
+            'telephone_contre.regex'                => 'رقم هاتف الطرف الآخر غير صالح.',
+            'email_reclamant.email'                 => 'البريد الإلكتروني للمشتكي غير صالح.',
+            'email_contre.email'                    => 'البريد الإلكتروني للطرف الآخر غير صالح.',
+        ];
+    }
+
+    private function attributsParties(): array
+    {
+        return [
+            'nom_partie_reclamant' => 'المشتكي',
+            'nom_partie_contre'    => 'الطرف الآخر',
+            'id_type_reclamant'    => 'نوع المشتكي',
+            'telephone_reclamant'  => 'هاتف المشتكي',
+            'telephone_contre'     => 'هاتف الطرف الآخر',
+            'email_reclamant'      => 'البريد الإلكتروني للمشتكي',
+            'email_contre'         => 'البريد الإلكتروني للطرف الآخر',
+        ];
+    }
+
+    /**
+     * Partie choisie dans la liste (id_partie_*) ; sinon celle qui porte déjà le nom saisi ;
+     * sinon nouvelle Partie créée avec les informations saisies. Null si rien n'est renseigné.
+     * $suffixe : 'reclamant' (المشتكي) ou 'contre' (الطرف الآخر).
+     */
+    private function resoudrePartie(array $validated, string $suffixe): ?Partie
+    {
+        if (! empty($validated["id_partie_{$suffixe}"])) {
+            return Partie::find($validated["id_partie_{$suffixe}"]);
+        }
+
+        $nom = trim(preg_replace('/\s+/u', ' ', (string) ($validated["nom_partie_{$suffixe}"] ?? '')));
+        if ($nom === '') {
+            return null;
+        }
+
+        return Partie::where('nom_partie', $nom)->first()
+            ?? Partie::create([
+                'nom_partie'         => $nom,
+                'type_personne'      => $validated["type_personne_{$suffixe}"] ?? 'ذاتي',
+                'identifiant_unique' => null,
+                'telephone'          => $validated["telephone_{$suffixe}"] ?? null,
+                'email'              => $validated["email_{$suffixe}"] ?? null,
+                'adresse'            => $validated["adresse_{$suffixe}"] ?? null,
+            ]);
+    }
+
+    // ─────────────────────────────────────────
     // DOSSIER : réclamations « شكايات مرتبطة بالمنازعات القضائية »
     // ─────────────────────────────────────────
 
-    /**
-     * Listes du bloc « dossier » (درجة التقاضي، المحكمة، الشعبة، المدعي، المدعى عليه).
-     * La sélection courante est gérée par la vue (old() ou valeurs de la réclamation).
-     */
+    /** Listes du bloc « dossier » (درجة التقاضي، المحكمة، الشعبة) + parties + institution. */
     private function donneesDossier(): array
     {
         return [
@@ -494,57 +570,19 @@ class ReclamationController extends Controller
             'degres'           => DegreeJuridiction::orderBy('ordre')->get(['id', 'degre_juridiction']),
             'tribunaux'        => Tribunal::orderBy('nom_tribunal')->get(['id', 'nom_tribunal', 'id_degre']),
             'typesAffaire'     => TypeAffaire::orderBy('affaire')->get(['id', 'affaire']),
-            // L'institution (partie est_entraide = true) : l'une des 2 valeurs possibles de
-            // المدعي / المدعى عليه, l'autre étant toujours le réclamant (المشتكي)
+            // L'institution (partie est_entraide = true) : généralement le المشتكي
             'institution'      => Partie::where('est_entraide', true)->first(['id', 'nom_partie']),
-            // Parties existantes proposées comme « الطرف الآخر » quand le réclamant est l'institution
-            'partiesAdverses'  => Partie::where('est_entraide', false)->orderBy('nom_partie')->get(['id', 'nom_partie']),
-        ];
-    }
-
-    /**
-     * Le nom donné est-il celui de l'institution (التعاون الوطني) ? Dans ce cas la réclamation
-     * est déposée PAR l'institution : la partie adverse ne peut plus être « le réclamant » et
-     * doit être saisie séparément (champ nom_autre_partie).
-     */
-    private function estNomInstitution(?string $nom): bool
-    {
-        $nom = trim((string) $nom);
-        if ($nom === '') {
-            return false;
-        }
-
-        $libelles = array_filter([
-            Partie::where('est_entraide', true)->value('nom_partie'),
-            'التعاون الوطني',
-        ]);
-
-        foreach ($libelles as $libelle) {
-            if (str_contains($nom, trim($libelle))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** Le réclamant de la requête (existant ou nouveau) est-il l'institution ? */
-    private function reclamantEstInstitution(Request $request): bool
-    {
-        if ($request->filled('id_reclamant')) {
-            return $this->estNomInstitution(Reclamant::whereKey($request->input('id_reclamant'))->value('nom'));
-        }
-
-        return $this->estNomInstitution($request->input('nom_reclamant'));
+        ] + $this->donneesParties();
     }
 
     /**
      * Règles de validation du bloc « dossier ».
      *
      *  - type judiciaire : درجة التقاضي، المحكمة et الشعبة sont obligatoires ;
-     *    المدعي / المدعى عليه restent facultatifs (valeurs par défaut : institution / réclamant) ;
+     *    role_reclamant (صفة المشتكي : مدعي / مدعى عليه) est facultatif (défaut : مدعي si le
+     *    المشتكي est l'institution, sinon مدعى عليه) ;
      *  - autres types : tous les champs sont ignorés (remis à null par champsDossier()) ;
-     *  - cohérence : la محكمة doit appartenir à la درجة choisie, et المدعي ≠ المدعى عليه.
+     *  - cohérence : la محكمة doit appartenir à la درجة choisie.
      */
     private function reglesDossier(Request $request): array
     {
@@ -567,20 +605,7 @@ class ReclamationController extends Controller
             'id_degre'        => [$obligatoire, 'integer', 'exists:degre_juridictions,id'],
             'id_tribunal'     => $regleTribunal,
             'id_type_affaire' => [$obligatoire, 'integer', 'exists:type_affaires,id'],
-            // 2 valeurs seulement : l'institution (est_entraide) ou le réclamant, l'un en face de l'autre
-            'role_demandeur'  => ['nullable', Rule::in(['institution', 'reclamant'])],
-            'role_defendeur'  => ['nullable', Rule::in(['institution', 'reclamant']), 'different:role_demandeur'],
-            // Réclamant = l'institution : la partie adverse (l'autre côté du litige) est obligatoire
-            // (existante : id_autre_partie ; sinon nouvelle : nom_autre_partie + ses coordonnées)
-            'id_autre_partie'  => ['nullable', 'integer', 'exists:parties,id'],
-            'nom_autre_partie' => [
-                ($judiciaire && $this->reclamantEstInstitution($request)) ? 'required_without:id_autre_partie' : 'nullable',
-                'nullable', 'string', 'max:255',
-            ],
-            'type_personne_autre' => ['nullable', Rule::in(['ذاتي', 'اعتباري'])],
-            'telephone_autre'     => ['nullable', 'regex:/^(\+212|00212|0)(5|6|7)[0-9]{8}$/'],
-            'email_autre'         => ['nullable', 'email', 'max:255'],
-            'adresse_autre'       => ['nullable', 'string', 'max:500'],
+            'role_reclamant'  => ['nullable', Rule::in(['demandeur', 'defendeur'])],
         ];
     }
 
@@ -594,12 +619,7 @@ class ReclamationController extends Controller
             'id_tribunal.exists'       => 'المحكمة المحددة غير موجودة أو لا تنتمي إلى درجة التقاضي المختارة.',
             'id_type_affaire.required' => 'يرجى اختيار نوع القضية (الشعبة).',
             'id_type_affaire.exists'   => 'نوع القضية المحدد غير موجود.',
-            'role_demandeur.in'        => 'قيمة المدعي غير صالحة.',
-            'role_defendeur.in'        => 'قيمة المدعى عليه غير صالحة.',
-            'role_defendeur.different' => 'لا يمكن أن يكون المدعى عليه هو نفسه المدعي.',
-            'nom_autre_partie.required_without' => 'يرجى اختيار الطرف الآخر في النزاع أو إدخال اسمه (المشتكي هو المؤسسة).',
-            'telephone_autre.regex'    => 'رقم هاتف الطرف الآخر غير صالح.',
-            'email_autre.email'        => 'البريد الإلكتروني للطرف الآخر غير صالح.',
+            'role_reclamant.in'        => 'صفة المشتكي غير صالحة.',
         ];
     }
 
@@ -610,29 +630,23 @@ class ReclamationController extends Controller
             'id_degre'        => 'درجة التقاضي',
             'id_tribunal'     => 'المحكمة',
             'id_type_affaire' => 'نوع القضية',
-            'role_demandeur'  => 'المدعي',
-            'role_defendeur'  => 'المدعى عليه',
-            'nom_autre_partie' => 'الطرف الآخر',
-            'telephone_autre'  => 'هاتف الطرف الآخر',
-            'email_autre'      => 'البريد الإلكتروني للطرف الآخر',
-            'adresse_autre'    => 'عنوان الطرف الآخر',
+            'role_reclamant'  => 'صفة المشتكي',
         ];
     }
 
     /**
-     * Champs « dossier » à enregistrer avec la réclamation.
+     * Valeurs des champs « dossier » à enregistrer avec la réclamation.
      *
      *  - type ≠ judiciaire : tous remis à null (la réclamation n'est pas un dossier) ;
-     *  - type judiciaire   : valeurs saisies, avec par défaut
-     *      المدعي      = l'institution (partie est_entraide = true),
-     *      المدعى عليه = le réclamant, converti en Partie (créée ou retrouvée par son nom) ;
+     *  - type judiciaire   : valeurs saisies ; المدعي / المدعى عليه = المشتكي et الطرف الآخر selon
+     *    role_reclamant (défaut : المشتكي = المدعي s'il est l'institution, sinon المدعى عليه) ;
      *  - modification sans aucun de ces champs dans la requête (ex. changement rapide
      *    de statut depuis la fiche) : rien n'est modifié.
      */
-    private function champsDossier(array $validated, Request $request, Reclamant $reclamant, bool $modification = false): array
+    private function champsDossier(array $validated, Request $request, ?Partie $reclamant, ?Partie $contre, bool $modification = false): array
     {
         $cles = ['id_degre', 'id_tribunal', 'id_type_affaire', 'id_demandeur', 'id_defendeur', 'numero_reclamation'];
-        $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire', 'role_demandeur', 'role_defendeur', 'id_autre_partie', 'nom_autre_partie'];
+        $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire', 'role_reclamant'];
 
         $estJudiciaire = (int) $validated['id_type_reclamation'] === TypeReclamation::idJudiciaire();
 
@@ -644,91 +658,17 @@ class ReclamationController extends Controller
             return [];
         }
 
-        // Défauts : المدعي = institution, المدعى عليه = réclamant. Si l'un des deux est
-        // choisi, l'autre prend automatiquement l'autre valeur.
-        $roleDefendeur = $validated['role_defendeur']
-            ?? (($validated['role_demandeur'] ?? null) === 'reclamant' ? 'institution' : 'reclamant');
-        $roleDemandeur = $validated['role_demandeur']
-            ?? ($roleDefendeur === 'institution' ? 'reclamant' : 'institution');
-
-        // Si le réclamant EST l'institution, « l'autre valeur » n'est pas le réclamant mais la partie adverse saisie
-        $reclamantInstitution = $this->estNomInstitution($reclamant->nom);
-
-        $idPartie = fn (string $role) => $role === 'institution'
-            ? $this->idInstitution()
-            : ($reclamantInstitution
-                ? $this->partieAdverse($validated)?->id
-                : $this->partieDepuisReclamant($reclamant)->id);
+        $role = $validated['role_reclamant']
+            ?? ($reclamant?->est_entraide ? 'demandeur' : 'defendeur');
 
         return [
             'id_degre'        => $validated['id_degre'] ?? null,
             'id_tribunal'     => $validated['id_tribunal'] ?? null,
             'id_type_affaire' => $validated['id_type_affaire'] ?? null,
             'numero_reclamation' => $validated['numero_reclamation'] ?? null,
-            'id_demandeur'    => $idPartie($roleDemandeur),
-            'id_defendeur'    => $idPartie($roleDefendeur),
+            'id_demandeur'    => $role === 'demandeur' ? $reclamant?->id : $contre?->id,
+            'id_defendeur'    => $role === 'demandeur' ? $contre?->id : $reclamant?->id,
         ];
-    }
-
-    /**
-     * Partie adverse (cas : le réclamant est l'institution) : celle choisie dans la liste (id_autre_partie),
-     * sinon la partie portant déjà le nom saisi (hors institution), sinon une nouvelle Partie créée
-     * avec les coordonnées saisies (type, téléphone, e-mail, adresse).
-     */
-    private function partieAdverse(array $validated): ?Partie
-    {
-        if (! empty($validated['id_autre_partie'])) {
-            return Partie::find($validated['id_autre_partie']);
-        }
-
-        $nom = trim(preg_replace('/\s+/u', ' ', (string) ($validated['nom_autre_partie'] ?? '')));
-        if ($nom === '') {
-            return null;
-        }
-
-        return Partie::where('nom_partie', $nom)->where('est_entraide', false)->first()
-            ?? Partie::create([
-                'nom_partie'         => $nom,
-                'type_personne'      => $validated['type_personne_autre'] ?? 'ذاتي',
-                'identifiant_unique' => null,
-                'telephone'          => $validated['telephone_autre'] ?? null,
-                'email'              => $validated['email_autre'] ?? null,
-                'adresse'            => $validated['adresse_autre'] ?? null,
-            ]);
-    }
-
-    /** Id de la partie « institution » (parties.est_entraide = true), s'il y en a une. */
-    private function idInstitution(): ?int
-    {
-        return Partie::where('est_entraide', true)->value('id');
-    }
-
-    /**
-     * Partie correspondant au réclamant : celle qui porte déjà son nom si elle existe
-     * (l'institution est exclue), sinon une nouvelle Partie créée à partir de ses coordonnées.
-     */
-    private function partieDepuisReclamant(Reclamant $reclamant): Partie
-    {
-        $existante = Partie::where('nom_partie', $reclamant->nom)
-            ->where('est_entraide', false)
-            ->first();
-
-        if ($existante) {
-            return $existante;
-        }
-
-        $typesPersonneMorale = ['شركة', 'مقاولة', 'مرفق عمومي', 'مؤسسة الوسيط', 'مديرية جهوية', 'مديرية إقليمية'];
-
-        return Partie::create([
-            'nom_partie'         => $reclamant->nom,
-            'type_personne'      => in_array($reclamant->typeReclamant?->type_reclamant, $typesPersonneMorale, true)
-                                        ? 'اعتباري'
-                                        : 'ذاتي',
-            'identifiant_unique' => null,
-            'telephone'          => $reclamant->telephone,
-            'email'              => $reclamant->email,
-            'adresse'            => $reclamant->adresse,
-        ]);
     }
 
     // ─────────────────────────────────────────

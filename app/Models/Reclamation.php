@@ -17,7 +17,10 @@ class Reclamation extends Model
     protected $table = 'reclamations';
     
     protected $fillable = [
-        'id_reclamant',
+        'id_reclamant',          // ancien réclamant (table reclamants) : conservé, plus utilisé
+        'id_partie_reclamant',   // المشتكي (parties)
+        'id_partie_contre',      // الطرف الآخر (parties)
+        'id_type_reclamant',     // نوع المشتكي
         'id_type_reclamation',
         'objet',
         'numero_reclamation',
@@ -38,9 +41,22 @@ class Reclamation extends Model
         'date_reception' => 'date'
     ];
 
-    public function reclamant()
+    /** المشتكي (une Partie) */
+    public function partieReclamant()
     {
-        return $this->belongsTo(Reclamant::class, 'id_reclamant');
+        return $this->belongsTo(Partie::class, 'id_partie_reclamant');
+    }
+
+    /** الطرف الآخر (une Partie) */
+    public function partieContre()
+    {
+        return $this->belongsTo(Partie::class, 'id_partie_contre');
+    }
+
+    /** نوع المشتكي */
+    public function typeReclamant()
+    {
+        return $this->belongsTo(TypeReclamant::class, 'id_type_reclamant');
     }
 
     public function typeReclamation()
@@ -198,7 +214,9 @@ class Reclamation extends Model
     {
         return LogOptions::defaults()
             ->logOnly([
-                'id_reclamant',
+                'id_partie_reclamant',
+                'id_partie_contre',
+                'id_type_reclamant',
                 'id_type_reclamation',
                 'objet',
                 'numero_reclamation',
