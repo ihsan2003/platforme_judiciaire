@@ -31,7 +31,7 @@
         </h4>
 
         <p class="text-muted small mb-0">
-            قم بتسجيل معلومات المشتكي وتفاصيل الشكاية.
+            اختر المشتكي والطرف الآخر، وأدخل معلوماتهما فقط إذا لم يكونا موجودين.
         </p>
     </div>
 
@@ -56,8 +56,8 @@
 
             <div class="card-header bg-white border-bottom py-3">
                 <h6 class="mb-0 fw-semibold">
-                    <i class="bi bi-person ms-2 text-primary"></i>
-                    معلومات المشتكي
+                    <i class="bi bi-people ms-2 text-primary"></i>
+                    أطراف الشكاية
                 </h6>
             </div>
 
@@ -65,10 +65,10 @@
 
                 <div class="row g-3">
 
-                    <div class="col-sm-8">
+                    <div class="col-md-6">
 
                         <label class="form-label fw-semibold small">
-                            الاسم / التسمية <span class="text-danger">*</span>
+                            المشتكي <span class="text-danger">*</span>
                         </label>
 
                         <select id="reclamant-select" class="form-select @error('nom_reclamant') is-invalid @enderror @error('id_reclamant') is-invalid @enderror">
@@ -93,7 +93,22 @@
 
                     </div>
 
-                    <div class="col-sm-4 d-none" id="col-type-reclamant">
+                    {{-- الطرف الآخر : recherche (voir reclamations/_contre_partie) --}}
+                    @include('reclamations._contre_partie')
+
+                </div>
+
+                {{-- بلوك: حقول مشتكي جديد --}}
+                <div id="bloc-reclamant-nouveau" class="row g-3 mt-0 d-none">
+
+                    <div class="col-12">
+                        <div class="alert alert-warning small py-2 mb-0">
+                            <i class="bi bi-person-plus ms-1"></i>
+                            هذا المشتكي غير موجود : أدخل معلوماته ليتم تسجيله.
+                        </div>
+                    </div>
+
+                    <div class="col-sm-4" id="col-type-reclamant">
 
                         <label class="form-label fw-semibold small">
                             نوع المشتكي <span class="text-danger">*</span>
@@ -128,20 +143,6 @@
 
                     </div>
 
-                </div>
-
-                {{-- بلوك: عرض معلومات مشتكي موجود تم اختياره --}}
-                <div id="bloc-reclamant-info" class="alert alert-light border small mt-3 mb-0 d-none">
-                    <i class="bi bi-person-check text-success ms-1"></i>
-                    مشتكي موجود مسبقا —
-                    <span id="info-type" class="fw-semibold"></span>
-                    <span id="info-tel"></span>
-                    <span id="info-email"></span>
-                    <span id="info-adresse"></span>
-                </div>
-
-                {{-- بلوك: حقول مشتكي جديد --}}
-                <div id="bloc-reclamant-nouveau" class="row g-3 mt-0 d-none">
 
                     <div class="col-sm-6">
 
@@ -341,7 +342,7 @@
 
                     </div>
 
-                    @include('reclamations._dossier_fields')
+                    @include('reclamations._dossier_fields', ['contrePartieExterne' => true])
 
                     <div class="mt-2">
 
@@ -488,27 +489,17 @@
     const champEmail       = document.getElementById('email_reclamant');
     const champAdresse     = document.getElementById('adresse_reclamant');
     const blocNouveau      = document.getElementById('bloc-reclamant-nouveau');
-    const blocInfo         = document.getElementById('bloc-reclamant-info');
     const colType          = document.getElementById('col-type-reclamant');
 
     // Tant qu'aucun réclamant n'est choisi : ni infos à saisir, ni type
     function masquerChamps() {
         blocNouveau.classList.add('d-none');
-        colType.classList.add('d-none');
-        blocInfo.classList.add('d-none');
         champType.required = false;
     }
 
+    // Réclamant existant : rien à saisir (ses informations sont déjà en base)
     function afficherModeExistant(r) {
         blocNouveau.classList.add('d-none');
-        colType.classList.add('d-none');
-        blocInfo.classList.remove('d-none');
-
-        document.getElementById('info-type').textContent    = r.type_reclamant?.type_reclamant ?? '—';
-        document.getElementById('info-tel').textContent     = r.telephone ? ' — ' + r.telephone : '';
-        document.getElementById('info-email').textContent   = r.email ? ' — ' + r.email : '';
-        document.getElementById('info-adresse').textContent = r.adresse ? ' — ' + r.adresse : '';
-
         champType.required = false;
         champType.value = r.id_type_reclamant ?? '';
         champTel.value = r.telephone ?? '';
@@ -518,8 +509,6 @@
 
     function afficherModeNouveau(nom) {
         blocNouveau.classList.remove('d-none');
-        colType.classList.remove('d-none');
-        blocInfo.classList.add('d-none');
 
         champType.required = true;
         champNomHidden.value = nom ?? '';
@@ -567,6 +556,13 @@
     @elseif(old('nom_reclamant'))
         tomSelect.addOption({ value: '{{ old('nom_reclamant') }}', text: '{{ old('nom_reclamant') }}' });
         tomSelect.setValue('{{ old('nom_reclamant') }}');
+    @else
+        // Par défaut : l'institution (التعاون الوطني), généralement le réclamant, si elle figure déjà parmi les réclamants
+        (function () {
+            const noms = @json(array_values(array_filter([$institution?->nom_partie, 'التعاون الوطني'])));
+            const trouve = Object.values(reclamants).find(r => noms.some(n => (r.nom || '').includes(n.trim())));
+            if (trouve) tomSelect.setValue(String(trouve.id));
+        })();
     @endif
 })();
 </script>
