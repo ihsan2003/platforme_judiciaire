@@ -216,6 +216,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/{reclamation}',       [ReclamationController::class, 'update']) ->name('update');
         Route::delete('/{reclamation}',    [ReclamationController::class, 'destroy'])->name('destroy');
         Route::post('/{reclamation}/actions', [ReclamationController::class, 'addAction'])->name('actions.store');
+        Route::put('/{reclamation}/actions/{action}', [ReclamationController::class, 'updateAction'])->name('actions.update');
 
         // Jugements d'une réclamation
         Route::post('/{reclamation}/jugements',              [ReclamationJugementController::class, 'store'])  ->name('jugements.store');

@@ -279,6 +279,7 @@ class ReclamationController extends Controller
             'typeReclamation',
             'statut',
             'province',
+            'actions' => fn($q) => $q->with(['typeAction', 'structure'])->orderByDesc('date_action')->orderByDesc('id'),
         ]);
 
         $categories = CategoriePartie::orderBy('categorie_partie')->get();
@@ -287,12 +288,17 @@ class ReclamationController extends Controller
 
         $typesReclamation = TypeReclamation::orderBy('type_reclamation')->get();
 
+        // Pour la modification des actions (suivi)
+        $typesAction      = TypeAction::orderBy('type_action')->get();
+        $structuresAction = Structure::orderBy('nom')->get(['id', 'nom']);
 
         return view('reclamations.edit', $this->donneesLocalisation($reclamation) + $this->donneesDossier() + compact(
             'reclamation',
             'categories',
             'statuts',
-            'typesReclamation'
+            'typesReclamation',
+            'typesAction',
+            'structuresAction'
         ));
     }
 
@@ -446,6 +452,37 @@ class ReclamationController extends Controller
         return redirect()
             ->route('reclamations.show', $reclamation)
             ->with('success', 'تم تسجيل إجراء المتابعة بنجاح.');
+    }
+
+    // ─────────────────────────────────────────
+    // UPDATE ACTION (modification d'un suivi depuis la page d'édition)
+    // ─────────────────────────────────────────
+    public function updateAction(Request $request, Reclamation $reclamation, ActionReclamation $action): RedirectResponse
+    {
+        abort_unless($action->id_reclamation === $reclamation->id, 404);
+
+        $validated = $request->validate([
+            'id_type_action' => 'required|exists:type_actions,id',
+            'date_action'    => 'required|date',
+            'id_structure'   => 'nullable|exists:structures,id',
+            'commentaire'    => 'nullable|string|max:7000',
+        ], [], [
+            'id_type_action' => 'نوع الإجراء',
+            'date_action'    => 'التاريخ',
+            'id_structure'   => 'الهيكل',
+            'commentaire'    => 'ملاحظات',
+        ]);
+
+        $action->update([
+            'id_type_action' => $validated['id_type_action'],
+            'date_action'    => $validated['date_action'],
+            'id_structure'   => $validated['id_structure'] ?? null,
+            'commentaire'    => $validated['commentaire'] ?? null,
+        ]);
+
+        return redirect()
+            ->route('reclamations.edit', $reclamation)
+            ->with('success', 'تم تعديل الإجراء بنجاح.');
     }
 
     // ─────────────────────────────────────────
