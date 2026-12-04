@@ -239,11 +239,12 @@ class ReclamationController extends Controller
         $structures = Structure::with(['typeStructure', 'enfants.enfants'])
                 ->whereNull('id_parent')
                 ->get();
+        $structuresAction = Structure::orderBy('nom')->get(['id', 'nom']); // modal de modification d'une action
         $statuts        = StatutReclamation::orderBy('statut_reclamation')->get();
         $typesDocuments = TypeDocument::all();
 
         return view('reclamations.show', compact(
-            'reclamation', 'typesAction', 'structures', 'statuts', 'typesDocuments',
+            'reclamation', 'typesAction', 'structures', 'structuresAction', 'statuts', 'typesDocuments',
             'typesJugement', 'juges'
         ));
     }
@@ -279,7 +280,6 @@ class ReclamationController extends Controller
             'typeReclamation',
             'statut',
             'province',
-            'actions' => fn($q) => $q->with(['typeAction', 'structure'])->orderByDesc('date_action')->orderByDesc('id'),
         ]);
 
         $categories = CategoriePartie::orderBy('categorie_partie')->get();
@@ -288,17 +288,11 @@ class ReclamationController extends Controller
 
         $typesReclamation = TypeReclamation::orderBy('type_reclamation')->get();
 
-        // Pour la modification des actions (suivi)
-        $typesAction      = TypeAction::orderBy('type_action')->get();
-        $structuresAction = Structure::orderBy('nom')->get(['id', 'nom']);
-
         return view('reclamations.edit', $this->donneesLocalisation($reclamation) + $this->donneesDossier() + compact(
             'reclamation',
             'categories',
             'statuts',
-            'typesReclamation',
-            'typesAction',
-            'structuresAction'
+            'typesReclamation'
         ));
     }
 
@@ -481,7 +475,7 @@ class ReclamationController extends Controller
         ]);
 
         return redirect()
-            ->route('reclamations.edit', $reclamation)
+            ->to(route('reclamations.show', $reclamation) . '#tab-suivi')
             ->with('success', 'تم تعديل الإجراء بنجاح.');
     }
 
