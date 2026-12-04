@@ -733,21 +733,22 @@ class RapportStatistiqueService
     // توزيع الشكايات حسب الجهة المحيلة
     //
     // Classée d'après le type du réclamant lui-même
-    // (reclamations.id_type_reclamant ->
-    // type_reclamants.type_reclamant), et non plus d'après la
+    // (reclamations.id_partie_reclamant -> parties.id_categorie_partie ->
+    // categorie_parties.categorie_partie), et non plus d'après la
     // structure de traitement de la réclamation. Chaque réclamation
     // n'a qu'un seul réclamant, donc pas besoin de distinct().
     //
-    // Libellés seedés dans DataSeeder (table type_reclamants) :
+    // Libellés seedés dans DataSeeder (table categorie_parties) :
     // 'شركة', 'مقاولة', 'مرفق عمومي', 'مستخدم', 'مرتفق',
     // 'مؤسسة الوسيط', 'مديرية جهوية', 'مديرية إقليمية', 'آخر'.
     // ─────────────────────────────────────────────────────────────
     protected function statistiquesReclamationsParJiha(): array
     {
         $rows = DB::table('reclamations')
-            ->join('type_reclamants', 'type_reclamants.id', '=', 'reclamations.id_type_reclamant')
+            ->join('parties', 'parties.id', '=', 'reclamations.id_partie_reclamant')
+            ->join('categorie_parties', 'categorie_parties.id', '=', 'parties.id_categorie_partie')
             ->whereBetween('reclamations.date_reception', [$this->debut, $this->fin])
-            ->select('type_reclamants.type_reclamant as type')
+            ->select('categorie_parties.categorie_partie as type')
             ->get();
 
         $c = ['wasit' => 0, 'regionale' => 0, 'provinciale' => 0, 'usagers' => 0, 'autres' => 0];

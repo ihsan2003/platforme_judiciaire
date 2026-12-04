@@ -20,7 +20,6 @@ class Reclamation extends Model
         'id_reclamant',          // ancien réclamant (table reclamants) : conservé, plus utilisé
         'id_partie_reclamant',   // المشتكي (parties)
         'id_partie_contre',      // الطرف الآخر (parties)
-        'id_type_reclamant',     // نوع المشتكي
         'id_type_reclamation',
         'objet',
         'numero_reclamation',
@@ -53,10 +52,10 @@ class Reclamation extends Model
         return $this->belongsTo(Partie::class, 'id_partie_contre');
     }
 
-    /** نوع المشتكي */
-    public function typeReclamant()
+    /** نوع المشتكي = catégorie de la partie المشتكي */
+    public function getCategorieReclamantAttribute(): ?string
     {
-        return $this->belongsTo(TypeReclamant::class, 'id_type_reclamant');
+        return $this->partieReclamant?->categorie?->categorie_partie;
     }
 
     public function typeReclamation()
@@ -216,7 +215,6 @@ class Reclamation extends Model
             ->logOnly([
                 'id_partie_reclamant',
                 'id_partie_contre',
-                'id_type_reclamant',
                 'id_type_reclamation',
                 'objet',
                 'numero_reclamation',

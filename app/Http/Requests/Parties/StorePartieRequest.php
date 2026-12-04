@@ -17,6 +17,7 @@ class StorePartieRequest extends FormRequest
         return [
             'nom_partie'         => ['required', 'string', 'max:255'],
             'type_personne'      => ['required', 'in:ذاتي,اعتباري'],
+            'id_categorie_partie' => ['nullable', 'exists:categorie_parties,id'],
             'identifiant_unique' => ['nullable', 'string', 'unique:parties,identifiant_unique'],
             'date_naissance'     => ['nullable', 'date'],
             'telephone'          => ['nullable', new Telephone],
@@ -56,6 +57,7 @@ class StorePartieRequest extends FormRequest
         return [
             'nom_partie' => 'اسم الطرف',
             'type_personne' => 'نوع الشخص',
+            'id_categorie_partie' => 'الفئة',
             'identifiant_unique' => 'المعرف الفريد',
             'date_naissance' => 'تاريخ الميلاد',
             'telephone' => 'الهاتف',

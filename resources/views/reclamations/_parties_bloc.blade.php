@@ -3,8 +3,8 @@
     1. on RECHERCHE d'abord la partie (nom ou رقم التعريف) dans la table parties ;
     2. la صفة est donnée par le champ : المشتكي = المدعي, المشتكى عليه = المدعى عليه ;
     3. si la partie est introuvable, on renseigne ses informations pour l'ajouter.
-    Le type du المشتكي (نوع المشتكي) est propre à la réclamation.
-    Variables : $typesReclamant, $institution, $reclamation (facultative), $colParties (facultative)
+    La فئة (شركة, مرفق عمومي, مرتفق…) est un attribut de la PARTIE (parties.id_categorie_partie).
+    Variables : $categories, $institution, $reclamation (facultative), $colParties (facultative)
 --}}
 @php
     $rec = $reclamation ?? null;
@@ -30,6 +30,9 @@
         @php
             $selection = $c['id'] ? \App\Models\Partie::find($c['id']) : null;
             $nouvelle  = ! $selection && old("nom_partie_{$suf}");
+            $selCategorie = old("id_categorie_{$suf}", $selection?->id_categorie_partie);
+            // فئة : visible pour une partie nouvelle, ou existante mais sans catégorie
+            $montrerCategorie = $nouvelle || ($selection && ! $selection->id_categorie_partie);
         @endphp
         <div class="{{ $colParty }}" data-partie-bloc="{{ $suf }}">
             <div class="p-3 rounded-3 border bg-light h-100">
@@ -54,12 +57,28 @@
                 <div class="alert alert-success py-2 px-3 mt-2 small mb-0 {{ $selection ? '' : 'd-none' }}" data-role="bandeau">
                     <i class="bi bi-check-circle me-1"></i>
                     <strong data-role="bandeau-nom">{{ $selection?->nom_partie }}{{ $selection?->identifiant_unique ? ' ('.$selection->identifiant_unique.')' : '' }}</strong>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary border me-1" data-role="bandeau-categorie">{{ $selection?->categorie?->categorie_partie }}</span>
                     <a href="#" class="me-2 text-danger small" data-role="changer">(تغيير)</a>
                 </div>
 
                 <input type="hidden" name="id_partie_{{ $suf }}" data-role="id" value="{{ $selection?->id }}">
                 @error("id_partie_{$suf}")<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                 @error("nom_partie_{$suf}")<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+
+                {{-- فئة الطرف : partie nouvelle, ou existante sans catégorie --}}
+                <div class="mt-2 {{ $montrerCategorie ? '' : 'd-none' }}" data-role="categorie">
+                    <label class="form-label fw-semibold small">
+                        فئة الطرف (نوع المشتكي)
+                        @if($suf === 'reclamant')<span class="text-danger">*</span>@endif
+                    </label>
+                    <select name="id_categorie_{{ $suf }}" class="form-select form-select-sm @error("id_categorie_{$suf}") is-invalid @enderror">
+                        <option value="">— اختر —</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}" @selected((string) $selCategorie === (string) $cat->id)>{{ $cat->categorie_partie }}</option>
+                        @endforeach
+                    </select>
+                    @error("id_categorie_{$suf}")<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
 
                 {{-- Informations : seulement pour une partie introuvable --}}
                 <div class="row g-2 mt-1 {{ $nouvelle ? '' : 'd-none' }}" data-role="champs">
@@ -109,22 +128,6 @@
         </div>
     @endforeach
 
-    {{-- نوع المشتكي (propre à la réclamation) --}}
-    <div class="{{ $colParty }}">
-        <label for="id_type_reclamant" class="form-label fw-semibold small">
-            نوع المشتكي <span class="text-danger">*</span>
-        </label>
-        <select name="id_type_reclamant" id="id_type_reclamant"
-                class="form-select @error('id_type_reclamant') is-invalid @enderror" required>
-            <option value="">— اختر —</option>
-            @foreach($typesReclamant as $type)
-                <option value="{{ $type->id }}" @selected(old('id_type_reclamant', $rec?->id_type_reclamant) == $type->id)>
-                    {{ $type->type_reclamant }}
-                </option>
-            @endforeach
-        </select>
-        @error('id_type_reclamant')<div class="invalid-feedback">{{ $message }}</div>@enderror
-    </div>
 </div>
 
 @push('scripts')
@@ -137,6 +140,8 @@
         const q = (r) => bloc.querySelector(`[data-role="${r}"]`);
         const input = q('recherche'), liste = q('resultats'), bandeau = q('bandeau'), bandeauNom = q('bandeau-nom');
         const champId = q('id'), champs = q('champs'), champNom = q('nom');
+        const blocCategorie = q('categorie'), bandeauCategorie = q('bandeau-categorie');
+        const selCategorie = blocCategorie.querySelector('select');
         let timer = null;
 
         const fermer = () => { liste.style.display = 'none'; liste.innerHTML = ''; };
@@ -151,6 +156,12 @@
             viderChamps();
             champs.classList.add('d-none');
             bandeauNom.textContent = p.nom_partie + (p.identifiant_unique ? ` (${p.identifiant_unique})` : '');
+            // Sa catégorie est déjà connue ? sinon on propose de la renseigner
+            const connue = !!p.id_categorie_partie;
+            const nomCat = connue ? (Array.from(selCategorie.options).find(o => o.value == p.id_categorie_partie)?.text ?? '') : '';
+            bandeauCategorie.textContent = nomCat;
+            selCategorie.value = '';
+            blocCategorie.classList.toggle('d-none', connue);
             bandeau.classList.remove('d-none');
             fermer(); input.value = '';
         }
@@ -160,6 +171,9 @@
             bandeau.classList.add('d-none');
             viderChamps();
             champs.classList.remove('d-none');
+            bandeauCategorie.textContent = '';
+            selCategorie.value = '';
+            blocCategorie.classList.remove('d-none');
             if (nom) champNom.value = nom;
             fermer(); input.value = '';
             champNom.focus();
@@ -212,6 +226,7 @@
             e.preventDefault();
             champId.value = '';
             bandeau.classList.add('d-none');
+            blocCategorie.classList.add('d-none');
             input.focus();
         });
     });

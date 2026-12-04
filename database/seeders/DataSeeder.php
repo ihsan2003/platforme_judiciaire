@@ -242,7 +242,7 @@ class DataSeeder extends Seeder
             DB::table('statut_reclamations')->updateOrInsert(['statut_reclamation' => $statut]);
         }
 
-        // أنواع المشتكين
+        // فئات الأطراف (ex-أنواع المشتكين)
         $typesReclamant = [
             'شركة',
             'مقاولة',
@@ -256,7 +256,7 @@ class DataSeeder extends Seeder
             'آخر'
         ];
         foreach ($typesReclamant as $type) {
-            DB::table('type_reclamants')->updateOrInsert(['type_reclamant' => $type]);
+            DB::table('categorie_parties')->updateOrInsert(['categorie_partie' => $type]);
         }
 
         // أنواع الإجراءات

@@ -158,6 +158,18 @@
 
                     </div>
 
+                    {{-- فئة الطرف --}}
+                    <div class="col-sm-6">
+                        <label class="form-label fw-semibold small">فئة الطرف</label>
+                        <select name="id_categorie_partie" class="form-select @error('id_categorie_partie') is-invalid @enderror">
+                            <option value="">— غير محددة —</option>
+                            @foreach($categories as $cat)
+                                <option value="{{ $cat->id }}" @selected((string) old('id_categorie_partie', '') === (string) $cat->id)>{{ $cat->categorie_partie }}</option>
+                            @endforeach
+                        </select>
+                        @error('id_categorie_partie')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
                     {{-- تاريخ الازدياد --}}
                     <div class="col-sm-6">
 

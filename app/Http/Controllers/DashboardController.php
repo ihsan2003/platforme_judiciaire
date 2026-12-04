@@ -530,8 +530,9 @@ class DashboardController extends Controller
             ),
             'reclamations_reclamant' => $this->repartition(
                 Reclamation::query()
-                    ->join('type_reclamants', 'reclamations.id_type_reclamant', '=', 'type_reclamants.id'),
-                'type_reclamants.type_reclamant'
+                    ->join('parties', 'reclamations.id_partie_reclamant', '=', 'parties.id')
+                    ->join('categorie_parties', 'parties.id_categorie_partie', '=', 'categorie_parties.id'),
+                'categorie_parties.categorie_partie'
             ),
             'avertissements_statut' => $this->repartition(
                 Avertissement::query()->leftJoin('statut_avertissements', 'avertissements.id_statut_avertissement', '=', 'statut_avertissements.id'),

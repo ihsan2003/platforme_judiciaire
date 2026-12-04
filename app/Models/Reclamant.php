@@ -22,7 +22,7 @@ class Reclamant extends Model
 
     public function typeReclamant()
     {
-        return $this->belongsTo(TypeReclamant::class, 'id_type_reclamant');
+        return $this->belongsTo(CategoriePartie::class, 'id_type_reclamant');
     }
 
     public function reclamations()

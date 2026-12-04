@@ -50,7 +50,7 @@
                             {{ $reclamation->typeReclamation?->type_reclamation ?? 'نوع غير محدد' }}
                         </span>
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                            {{ $reclamation->typeReclamant?->type_reclamant ?? '—' }}
+                            {{ $reclamation->partieReclamant?->categorie?->categorie_partie ?? '—' }}
                         </span>
                     </div>
                 </div>
@@ -149,7 +149,7 @@
                             <dt class="col-5 text-muted fw-semibold">النوع</dt>
                             <dd class="col-7">
                                 <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                                    {{ $reclamation->typeReclamant?->type_reclamant ?? '—' }}
+                                    {{ $reclamation->partieReclamant?->categorie?->categorie_partie ?? '—' }}
                                 </span>
                             </dd>
 

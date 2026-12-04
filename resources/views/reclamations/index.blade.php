@@ -127,13 +127,13 @@
                     نوع المشتكي
                 </label>
 
-                <select name="type_reclamant" class="form-select">
+                <select name="categorie" class="form-select">
                     <option value="">كل الأنواع</option>
 
-                    @foreach($typesReclamant as $type)
+                    @foreach($categories as $type)
                         <option value="{{ $type->id }}"
-                            @selected(request('type_reclamant') == $type->id)>
-                            {{ $type->type_reclamant }}
+                            @selected(request('categorie') == $type->id)>
+                            {{ $type->categorie_partie }}
                         </option>
                     @endforeach
                 </select>
@@ -288,7 +288,7 @@
 
                     <td>
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                            {{ $reclamation->typeReclamant?->type_reclamant ?? '—' }}
+                            {{ $reclamation->partieReclamant?->categorie?->categorie_partie ?? '—' }}
                         </span>
                     </td>
 
@@ -389,7 +389,7 @@
                         @if(request()->hasAny([
                             'search',
                             'statut',
-                            'type_reclamant',
+                            'categorie',
                             'type_reclamation',
                             'periode',
                             'date_debut',

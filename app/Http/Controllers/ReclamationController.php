@@ -11,7 +11,7 @@ use App\Models\Region;
 use App\Models\Reclamation;
 use App\Models\TypeJugement;
 use App\Models\StatutReclamation;
-use App\Models\TypeReclamant;
+use App\Models\CategoriePartie;
 use App\Models\TypeReclamation;
 use App\Models\TypeAction;
 use App\Models\TypeAffaire;
@@ -42,14 +42,15 @@ class ReclamationController extends Controller
     public function index(Request $request)
     {
         $reclamations = Reclamation::with([
-                'partieReclamant',
-                'typeReclamant',
+                'partieReclamant.categorie',
                 'typeReclamation',
                 'statut',
                 'actions' => fn($q) => $q->latest()->limit(1),
             ])
             ->when($request->statut,   fn($q, $v) => $q->whereHas('statut', fn($q) => $q->where('id', $v)))
-            ->when($request->type_reclamant, fn($q, $v) => $q->where('id_type_reclamant', $v))
+            ->when($request->categorie, fn($q, $v) =>
+                $q->whereHas('partieReclamant', fn($q) => $q->where('id_categorie_partie', $v))
+            )
             ->when($request->type_reclamation, fn($q, $v) => $q->where('id_type_reclamation', $v))
             ->when($request->search, fn($q, $v) =>
                 $q->where(fn($q) =>
@@ -92,8 +93,9 @@ class ReclamationController extends Controller
                     $dir
                 ),
                 'type' => fn($q, $dir) => $q->orderBy(
-                    TypeReclamant::select('type_reclamant')
-                        ->whereColumn('type_reclamants.id', 'reclamations.id_type_reclamant'),
+                    CategoriePartie::select('categorie_partie')
+                        ->join('parties', 'parties.id_categorie_partie', '=', 'categorie_parties.id')
+                        ->whereColumn('parties.id', 'reclamations.id_partie_reclamant'),
                     $dir
                 ),
             ], 'date', 'desc')
@@ -116,11 +118,11 @@ class ReclamationController extends Controller
         ];
 
         $statuts        = StatutReclamation::orderBy('statut_reclamation')->get();
-        $typesReclamant = TypeReclamant::orderBy('type_reclamant')->get();
+        $categories = CategoriePartie::orderBy('categorie_partie')->get();
         $typesReclamation = TypeReclamation::orderBy('type_reclamation')->get();
 
         return view('reclamations.index', compact(
-            'reclamations', 'stats', 'statuts', 'typesReclamant', 'typesReclamation'
+            'reclamations', 'stats', 'statuts', 'categories', 'typesReclamation'
         ));
     }
 
@@ -129,13 +131,13 @@ class ReclamationController extends Controller
     // ─────────────────────────────────────────
     public function create()
     {
-        $typesReclamant   = TypeReclamant::orderBy('type_reclamant')->get();
+        $categories       = CategoriePartie::orderBy('categorie_partie')->get();
         $statuts          = StatutReclamation::orderBy('statut_reclamation')->get();
         $typesReclamation = TypeReclamation::orderBy('type_reclamation')->get();
         $typesDocuments   = TypeDocument::orderBy('type_document')->get();
 
         return view('reclamations.create', $this->donneesLocalisation() + $this->donneesDossier() + compact(
-            'typesReclamant', 'statuts', 'typesReclamation', 'typesDocuments'
+            'categories', 'statuts', 'typesReclamation', 'typesDocuments'
         ));
     }
 
@@ -172,7 +174,6 @@ class ReclamationController extends Controller
             $reclamation = Reclamation::create([
                 'id_partie_reclamant'   => $partieReclamant?->id,
                 'id_partie_contre'      => $partieContre?->id,
-                'id_type_reclamant'     => $validated['id_type_reclamant'] ?? null,
                 'id_type_reclamation'   => $validated['id_type_reclamation'],
                 'objet'                 => $validated['objet'],
                 'date_reception'        => $validated['date_reception'],
@@ -217,7 +218,7 @@ class ReclamationController extends Controller
     public function show(Reclamation $reclamation)
     {
         $reclamation->load([
-            'partieReclamant', 'partieContre', 'typeReclamant',
+            'partieReclamant.categorie', 'partieContre',
             'typeReclamation',
             'statut',
             'province.region',
@@ -274,13 +275,13 @@ class ReclamationController extends Controller
     {
         // Charger les relations nécessaires
         $reclamation->load([
-            'partieReclamant', 'partieContre', 'typeReclamant',
+            'partieReclamant.categorie', 'partieContre',
             'typeReclamation',
             'statut',
             'province',
         ]);
 
-        $typesReclamant = TypeReclamant::orderBy('type_reclamant')->get();
+        $categories = CategoriePartie::orderBy('categorie_partie')->get();
 
         $statuts = StatutReclamation::orderBy('statut_reclamation')->get();
 
@@ -289,7 +290,7 @@ class ReclamationController extends Controller
 
         return view('reclamations.edit', $this->donneesLocalisation($reclamation) + $this->donneesDossier() + compact(
             'reclamation',
-            'typesReclamant',
+            'categories',
             'statuts',
             'typesReclamation'
         ));
@@ -328,7 +329,6 @@ class ReclamationController extends Controller
                 $parties = [
                     'id_partie_reclamant' => $partieReclamant?->id,
                     'id_partie_contre'    => $partieContre?->id,
-                    'id_type_reclamant'   => $validated['id_type_reclamant'] ?? null,
                 ];
             }
 
@@ -481,7 +481,7 @@ class ReclamationController extends Controller
                     ->orWhere('nom_partie', 'like', "%{$q}%"))
                 ->orderBy('nom_partie')
                 ->limit(10)
-                ->get(['id', 'identifiant_unique', 'nom_partie', 'type_personne', 'telephone', 'email', 'adresse', 'est_entraide'])
+                ->get(['id', 'identifiant_unique', 'nom_partie', 'type_personne', 'telephone', 'email', 'adresse', 'est_entraide', 'id_categorie_partie'])
         );
     }
 
@@ -489,7 +489,7 @@ class ReclamationController extends Controller
     private function requeteContientParties(Request $request): bool
     {
         return $request->hasAny([
-            'id_partie_reclamant', 'nom_partie_reclamant', 'id_partie_contre', 'nom_partie_contre', 'id_type_reclamant',
+            'id_partie_reclamant', 'nom_partie_reclamant', 'id_partie_contre', 'nom_partie_contre',
         ]);
     }
 
@@ -506,15 +506,15 @@ class ReclamationController extends Controller
             "id_partie_{$suffixe}"      => ['nullable', 'integer', 'exists:parties,id'],
             "nom_partie_{$suffixe}"     => [$obligatoire ? "required_without:id_partie_{$suffixe}" : 'nullable', 'nullable', 'string', 'max:255'],
             "identifiant_{$suffixe}"    => ['nullable', 'string', 'max:255'],
+            // فئة الطرف (شركة, مرفق عمومي…) : obligatoire pour un المشتكي nouveau
+            "id_categorie_{$suffixe}"   => [$suffixe === 'reclamant' ? 'required_without:id_partie_reclamant' : 'nullable', 'nullable', 'exists:categorie_parties,id'],
             "type_personne_{$suffixe}"  => ['nullable', Rule::in(['ذاتي', 'اعتباري'])],
             "telephone_{$suffixe}"      => ['nullable', 'regex:/^(\+212|00212|0)(5|6|7)[0-9]{8}$/'],
             "email_{$suffixe}"          => ['nullable', 'email', 'max:255'],
             "adresse_{$suffixe}"        => ['nullable', 'string', 'max:500'],
         ];
 
-        return $regle('reclamant', true)
-            + $regle('contre', $judiciaire)
-            + ['id_type_reclamant' => ['required', 'exists:type_reclamants,id']];
+        return $regle('reclamant', true) + $regle('contre', $judiciaire);
     }
 
     private function messagesParties(): array
@@ -522,7 +522,7 @@ class ReclamationController extends Controller
         return [
             'nom_partie_reclamant.required_without' => 'يرجى اختيار المشتكي أو إدخال اسمه.',
             'nom_partie_contre.required_without'    => 'يرجى اختيار المشتكى عليه أو إدخال اسمه.',
-            'id_type_reclamant.required'            => 'يرجى اختيار نوع المشتكي.',
+            'id_categorie_reclamant.required_without' => 'يرجى اختيار فئة المشتكي (نوع المشتكي).',
             'telephone_reclamant.regex'             => 'رقم هاتف المشتكي غير صالح.',
             'telephone_contre.regex'                => 'رقم هاتف المشتكى عليه غير صالح.',
             'email_reclamant.email'                 => 'البريد الإلكتروني للمشتكي غير صالح.',
@@ -535,7 +535,8 @@ class ReclamationController extends Controller
         return [
             'nom_partie_reclamant' => 'المشتكي',
             'nom_partie_contre'    => 'المشتكى عليه',
-            'id_type_reclamant'    => 'نوع المشتكي',
+            'id_categorie_reclamant' => 'فئة المشتكي',
+            'id_categorie_contre'    => 'فئة المشتكى عليه',
             'telephone_reclamant'  => 'هاتف المشتكي',
             'telephone_contre'     => 'هاتف المشتكى عليه',
             'email_reclamant'      => 'البريد الإلكتروني للمشتكي',
@@ -551,7 +552,14 @@ class ReclamationController extends Controller
     private function resoudrePartie(array $validated, string $suffixe): ?Partie
     {
         if (! empty($validated["id_partie_{$suffixe}"])) {
-            return Partie::find($validated["id_partie_{$suffixe}"]);
+            $partie = Partie::find($validated["id_partie_{$suffixe}"]);
+
+            // Partie existante sans catégorie : celle choisie ici la complète (jamais d'écrasement)
+            if ($partie && ! $partie->id_categorie_partie && ! empty($validated["id_categorie_{$suffixe}"])) {
+                $partie->update(['id_categorie_partie' => $validated["id_categorie_{$suffixe}"]]);
+            }
+
+            return $partie;
         }
 
         $nom = trim(preg_replace('/\s+/u', ' ', (string) ($validated["nom_partie_{$suffixe}"] ?? '')));
@@ -562,6 +570,7 @@ class ReclamationController extends Controller
         $champs = [
             'nom_partie'    => $nom,
             'type_personne' => $validated["type_personne_{$suffixe}"] ?? 'ذاتي',
+            'id_categorie_partie' => $validated["id_categorie_{$suffixe}"] ?? null,
             'telephone'     => $validated["telephone_{$suffixe}"] ?? null,
             'email'         => $validated["email_{$suffixe}"] ?? null,
             'adresse'       => $validated["adresse_{$suffixe}"] ?? null,

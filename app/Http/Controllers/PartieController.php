@@ -75,8 +75,9 @@ class PartieController extends Controller
     {
         // On passe les données nécessaires au formulaire
         $typesPartie = TypePartie::orderBy('type_partie')->get();
+        $categories  = \App\Models\CategoriePartie::orderBy('categorie_partie')->get();
 
-        return view('parties.create', compact('typesPartie'));
+        return view('parties.create', compact('typesPartie', 'categories'));
     }
 
     // =========================================================
@@ -161,7 +162,9 @@ class PartieController extends Controller
             'avertissementsDefendeur',
         ]);
 
-        return view('parties.edit', compact('partie', 'typesPartie'));
+        $categories = \App\Models\CategoriePartie::orderBy('categorie_partie')->get();
+
+        return view('parties.edit', compact('partie', 'typesPartie', 'categories'));
     }
 
     // =========================================================

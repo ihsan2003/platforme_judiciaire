@@ -32,6 +32,9 @@
 
                     <h4 class="fw-bold mb-0">
                         {{ $partie->nom_partie }}
+                        @if($partie->categorie)
+                            <span class="badge bg-secondary bg-opacity-10 text-secondary border fw-normal fs-6 me-1">{{ $partie->categorie->categorie_partie }}</span>
+                        @endif
                     </h4>
 
                     <div class="mt-1 d-flex flex-wrap gap-2 align-items-center">

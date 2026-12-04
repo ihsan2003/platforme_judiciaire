@@ -10,7 +10,7 @@ use App\Models\ReclamationJugement;
 use App\Models\StatutReclamation;
 use App\Models\Structure;
 use App\Models\TypeAction;
-use App\Models\TypeReclamant;
+use App\Models\CategoriePartie;
 use App\Models\TypeReclamation;
 use Illuminate\Console\Command;
 use RuntimeException;
@@ -61,7 +61,7 @@ class ImportReclamationsExcel extends Command
 
     public function handle(): int
     {
-        $this->typesReclamant = TypeReclamant::all();
+        $this->typesReclamant = CategoriePartie::all();
         $this->typesAction = TypeAction::all();
         $this->structures = Structure::all();
 
@@ -130,11 +130,11 @@ class ImportReclamationsExcel extends Command
 
         // Type de réclamant : colonne « نوع المدعى عليه » (جمعية, مرفق عمومي…), sinon « آخر ».
         $libelleTypeReclamant = $row['نوع المدعى عليه'] ?? '';
-        $typeReclamant = $this->trouverParLibelle($this->typesReclamant, 'type_reclamant', $libelleTypeReclamant);
+        $typeReclamant = $this->trouverParLibelle($this->typesReclamant, 'categorie_partie', $libelleTypeReclamant);
         if (! $typeReclamant && $libelleTypeReclamant !== '') {
             $messages[] = "Type de réclamant inconnu : « {$libelleTypeReclamant} » (« آخر » utilisé)";
         }
-        $typeReclamant ??= $this->typesReclamant->firstWhere('type_reclamant', 'آخر')
+        $typeReclamant ??= $this->typesReclamant->firstWhere('categorie_partie', 'آخر')
             ?? throw new RuntimeException("Type de réclamant « آخر » introuvable");
 
         $typeReclamation = TypeReclamation::idJudiciaire();
@@ -146,12 +146,16 @@ class ImportReclamationsExcel extends Command
             : (($demandeur && ! $demandeur->est_entraide) ? $demandeur : ($defendeur ?? $demandeur));
         $partieContre = ($partieReclamant && $demandeur && $partieReclamant->id === $demandeur->id) ? $defendeur : $demandeur;
 
+        // La catégorie (نوع المشتكي) est un attribut de la partie : renseignée seulement si elle ne l'est pas encore
+        if ($partieReclamant && ! $partieReclamant->id_categorie_partie) {
+            $partieReclamant->update(['id_categorie_partie' => $typeReclamant->id]);
+        }
+
         $degre = $tribunal?->id_degre ?? DegreeJuridiction::premierDegre()?->id;
 
         $reclamation = new Reclamation([
             'id_partie_reclamant'   => $partieReclamant?->id,
             'id_partie_contre'      => $partieContre?->id,
-            'id_type_reclamant'     => $typeReclamant->id,
             'id_type_reclamation'   => $typeReclamation,
             'objet'                 => $objet,
             'numero_reclamation'    => $numeroSaisi,

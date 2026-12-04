@@ -30,6 +30,8 @@ class UpdatePartieRequest extends FormRequest
                 'in:ذاتي,اعتباري',
             ],
 
+            'id_categorie_partie' => ['nullable', 'exists:categorie_parties,id'],
+
             'identifiant_unique' => [
                 'nullable',
                 'string',

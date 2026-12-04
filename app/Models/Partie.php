@@ -24,7 +24,14 @@ class Partie extends Model
         'email',
         'adresse',
         'est_entraide',
+        'id_categorie_partie',
     ];
+
+    /** Catégorie de la partie (شركة, مرفق عمومي, مرتفق…) */
+    public function categorie()
+    {
+        return $this->belongsTo(CategoriePartie::class, 'id_categorie_partie');
+    }
 
     protected $casts = [
         'est_entraide' => 'boolean',  
