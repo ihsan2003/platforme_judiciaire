@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        URL::forceScheme('https');
+        //URL::forceScheme('https');
         Paginator::useBootstrapFive();
         Jugement::observe(JugementObserver::class);
         Execution::observe(ExecutionObserver::class);

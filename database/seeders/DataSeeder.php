@@ -253,7 +253,11 @@ class DataSeeder extends Seeder
             'مديرية جهوية',
             'مديرية إقليمية',
             'جمعية',
-            'آخر'
+            'آخر', 
+            'إدارة',
+            'إدارة مركزية',
+            'شخص ذاتي',
+
         ];
         foreach ($typesReclamant as $type) {
             DB::table('categorie_parties')->updateOrInsert(['categorie_partie' => $type]);
