@@ -120,7 +120,19 @@ class DossierJudiciaireController extends Controller
         $regions          = Region::orderBy('region')->get();
         $premierDegre     = DegreeJuridiction::premierDegre();
 
-        return view('dossiers.create', compact('typesAffaire', 'typesDocuments', 'regions', 'premierDegre'));
+        // Tribunaux de première instance : champ de recherche indépendant de la province / commune
+        $tribunaux = Tribunal::with('province:id,province')
+            ->where('id_degre', $premierDegre?->id)
+            ->orderBy('nom_tribunal')
+            ->get(['id', 'nom_tribunal', 'id_province'])
+            ->map(fn ($t) => [
+                'id'       => $t->id,
+                'nom'      => $t->nom_tribunal,
+                'province' => $t->province?->province,
+            ])
+            ->values();
+
+        return view('dossiers.create', compact('typesAffaire', 'typesDocuments', 'regions', 'premierDegre', 'tribunaux'));
     }
 
     // ================= STORE =================
