@@ -361,6 +361,7 @@
                                     <select name="id_type_action"
                                             id="select-type-action"
                                             class="form-select"
+                                            autocomplete="off"
                                             required>
 
                                         <option value="">— اختر النوع —</option>
