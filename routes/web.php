@@ -209,6 +209,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('reclamations')->name('reclamations.')->group(function () {
         Route::get('/',                    [ReclamationController::class, 'index'])  ->name('index');
         Route::get('/create',              [ReclamationController::class, 'create']) ->name('create');
+        Route::get('/parties/search',      [ReclamationController::class, 'rechercherParties'])->name('parties.search');
         Route::post('/',                   [ReclamationController::class, 'store'])  ->name('store');
         Route::get('/{reclamation}',       [ReclamationController::class, 'show'])   ->name('show');
         Route::get('/{reclamation}/edit',  [ReclamationController::class, 'edit'])   ->name('edit');

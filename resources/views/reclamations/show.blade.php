@@ -182,7 +182,7 @@
                                 {{ $reclamation->partieReclamant?->adresse ?? '—' }}
                             </dd>
 
-                            <dt class="col-5 text-muted fw-semibold">الطرف الآخر</dt>
+                            <dt class="col-5 text-muted fw-semibold">المشتكى عليه</dt>
                             <dd class="col-7 fw-semibold">
                                 @if($reclamation->partieContre)
                                     <a href="{{ route('parties.show', $reclamation->partieContre) }}" class="text-decoration-none">{{ $reclamation->partieContre->nom_partie }}</a>

@@ -7,11 +7,6 @@
     $selDegre      = old('id_degre', $r?->id_degre);
     $selTribunal   = old('id_tribunal', $r?->id_tribunal);
     $selAffaire    = old('id_type_affaire', $r?->id_type_affaire);
-    // صفة المشتكي : مدعي / مدعى عليه. Enregistrée : المدعي = le المشتكي ? Défaut : مدعي si le المشتكي est l'institution
-    $roleEnreg = $r?->id_demandeur
-        ? ((int) $r->id_demandeur === (int) $r->id_partie_reclamant ? 'demandeur' : 'defendeur')
-        : null;
-    $selRole = old('role_reclamant', $roleEnreg);
 @endphp
 
 <div class="mb-2 d-none" id="bloc-dossier">
@@ -92,17 +87,12 @@
                     @enderror
                 </div>
 
-                {{-- صفة المشتكي : المشتكي et الطرف الآخر sont choisis dans « أطراف الشكاية » ; l'autre prend le rôle opposé --}}
+                {{-- المدعي = المشتكي et المدعى عليه = المشتكى عليه : choisis dans le bloc « أطراف الشكاية » --}}
                 <div class="col-12 mt-2">
-                    <label for="role_reclamant" class="form-label fw-semibold small">صفة المشتكي في الدعوى</label>
-                    <select name="role_reclamant" id="role_reclamant"
-                            class="form-select form-select-sm @error('role_reclamant') is-invalid @enderror">
-                        <option value="demandeur" @selected($selRole === 'demandeur')>المدعي (الطرف الآخر : المدعى عليه)</option>
-                        <option value="defendeur" @selected($selRole === 'defendeur')>المدعى عليه (الطرف الآخر : المدعي)</option>
-                    </select>
-                    @error('role_reclamant')
-                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                    @enderror
+                    <div class="small text-muted">
+                        <i class="bi bi-info-circle ms-1"></i>
+                        المشتكي هو المدعي، والمشتكى عليه هو المدعى عليه في هذا الملف.
+                    </div>
                 </div>
 
             </div>
@@ -132,27 +122,13 @@
     const opts = { allowEmptyOption: true, maxOptions: 1000, closeAfterSelect: true };
     const tsTribunal  = new TomSelect('#id_tribunal',  { ...opts, placeholder: 'ابحث عن المحكمة...' });
 
-    /* ── صفة المشتكي : valeur par défaut selon le المشتكي (l'institution est généralement المدعي) ── */
-    const selRole = document.getElementById('role_reclamant');
-    let roleModifie = {{ $selRole ? 'true' : 'false' }};   // une valeur déjà choisie/enregistrée n'est plus écrasée
-    selRole.addEventListener('change', () => { roleModifie = true; });
-
-    function majRoleParDefaut() {
-        if (roleModifie || typeof window.reclamantEstInstitution !== 'function') return;
-        selRole.value = window.reclamantEstInstitution() ? 'demandeur' : 'defendeur';
-    }
-    document.addEventListener('parties:change', majRoleParDefaut);
-
-    /* الطرف الآخر est obligatoire pour les شكايات القضائية (l'étoile suit le type de réclamation) */
+    /* المشتكى عليه est obligatoire pour les شكايات القضائية (l'étoile suit le type de réclamation) */
     function majEtoileContre() {
         const etoile = document.getElementById('etoile-contre');
         if (etoile) etoile.classList.toggle('d-none', bloc.classList.contains('d-none'));
     }
     if (selType) selType.addEventListener('change', majEtoileContre);
     majEtoileContre();
-    // Les scripts du bloc des parties s'exécutent plus tard : valeur par défaut une fois la page chargée
-    document.addEventListener('DOMContentLoaded', majRoleParDefaut);
-
     /* ── Les tribunaux proposés dépendent de la درجة choisie ── */
     function filtrerTribunaux() {
         const degre   = selDegre.value;

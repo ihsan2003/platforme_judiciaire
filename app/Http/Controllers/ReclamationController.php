@@ -463,15 +463,26 @@ class ReclamationController extends Controller
     }
 
     // ─────────────────────────────────────────
-    // PARTIES : المشتكي et الطرف الآخر (table parties)
+    // PARTIES : المشتكي (المدعي) et المشتكى عليه (المدعى عليه) — table parties
     // ─────────────────────────────────────────
 
-    /** Parties proposées dans les listes de recherche (l'institution comprise). */
-    private function donneesParties(): array
+    /** Recherche AJAX d'une partie existante par nom ou identifiant (comme pour les dossiers). */
+    public function rechercherParties(Request $request): \Illuminate\Http\JsonResponse
     {
-        return [
-            'parties' => Partie::orderBy('nom_partie')->get(['id', 'nom_partie', 'est_entraide']),
-        ];
+        $q = trim((string) $request->get('q', ''));
+
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        return response()->json(
+            Partie::where(fn ($query) => $query
+                    ->where('identifiant_unique', 'like', "%{$q}%")
+                    ->orWhere('nom_partie', 'like', "%{$q}%"))
+                ->orderBy('nom_partie')
+                ->limit(10)
+                ->get(['id', 'identifiant_unique', 'nom_partie', 'type_personne', 'telephone', 'email', 'adresse', 'est_entraide'])
+        );
     }
 
     /** La requête contient-elle les champs المشتكي / الطرف الآخر ? (absents lors d'un changement rapide de statut) */
@@ -494,6 +505,7 @@ class ReclamationController extends Controller
         $regle = fn (string $suffixe, bool $obligatoire) => [
             "id_partie_{$suffixe}"      => ['nullable', 'integer', 'exists:parties,id'],
             "nom_partie_{$suffixe}"     => [$obligatoire ? "required_without:id_partie_{$suffixe}" : 'nullable', 'nullable', 'string', 'max:255'],
+            "identifiant_{$suffixe}"    => ['nullable', 'string', 'max:255'],
             "type_personne_{$suffixe}"  => ['nullable', Rule::in(['ذاتي', 'اعتباري'])],
             "telephone_{$suffixe}"      => ['nullable', 'regex:/^(\+212|00212|0)(5|6|7)[0-9]{8}$/'],
             "email_{$suffixe}"          => ['nullable', 'email', 'max:255'],
@@ -509,12 +521,12 @@ class ReclamationController extends Controller
     {
         return [
             'nom_partie_reclamant.required_without' => 'يرجى اختيار المشتكي أو إدخال اسمه.',
-            'nom_partie_contre.required_without'    => 'يرجى اختيار الطرف الآخر أو إدخال اسمه.',
+            'nom_partie_contre.required_without'    => 'يرجى اختيار المشتكى عليه أو إدخال اسمه.',
             'id_type_reclamant.required'            => 'يرجى اختيار نوع المشتكي.',
             'telephone_reclamant.regex'             => 'رقم هاتف المشتكي غير صالح.',
-            'telephone_contre.regex'                => 'رقم هاتف الطرف الآخر غير صالح.',
+            'telephone_contre.regex'                => 'رقم هاتف المشتكى عليه غير صالح.',
             'email_reclamant.email'                 => 'البريد الإلكتروني للمشتكي غير صالح.',
-            'email_contre.email'                    => 'البريد الإلكتروني للطرف الآخر غير صالح.',
+            'email_contre.email'                    => 'البريد الإلكتروني للمشتكى عليه غير صالح.',
         ];
     }
 
@@ -522,12 +534,12 @@ class ReclamationController extends Controller
     {
         return [
             'nom_partie_reclamant' => 'المشتكي',
-            'nom_partie_contre'    => 'الطرف الآخر',
+            'nom_partie_contre'    => 'المشتكى عليه',
             'id_type_reclamant'    => 'نوع المشتكي',
             'telephone_reclamant'  => 'هاتف المشتكي',
-            'telephone_contre'     => 'هاتف الطرف الآخر',
+            'telephone_contre'     => 'هاتف المشتكى عليه',
             'email_reclamant'      => 'البريد الإلكتروني للمشتكي',
-            'email_contre'         => 'البريد الإلكتروني للطرف الآخر',
+            'email_contre'         => 'البريد الإلكتروني للمشتكى عليه',
         ];
     }
 
@@ -547,15 +559,20 @@ class ReclamationController extends Controller
             return null;
         }
 
-        return Partie::where('nom_partie', $nom)->first()
-            ?? Partie::create([
-                'nom_partie'         => $nom,
-                'type_personne'      => $validated["type_personne_{$suffixe}"] ?? 'ذاتي',
-                'identifiant_unique' => null,
-                'telephone'          => $validated["telephone_{$suffixe}"] ?? null,
-                'email'              => $validated["email_{$suffixe}"] ?? null,
-                'adresse'            => $validated["adresse_{$suffixe}"] ?? null,
-            ]);
+        $champs = [
+            'nom_partie'    => $nom,
+            'type_personne' => $validated["type_personne_{$suffixe}"] ?? 'ذاتي',
+            'telephone'     => $validated["telephone_{$suffixe}"] ?? null,
+            'email'         => $validated["email_{$suffixe}"] ?? null,
+            'adresse'       => $validated["adresse_{$suffixe}"] ?? null,
+        ];
+
+        // Comme pour un dossier : l'identifiant (CIN…) ne sert de clé de dédoublonnage que s'il est renseigné
+        if (! empty($validated["identifiant_{$suffixe}"])) {
+            return Partie::firstOrCreate(['identifiant_unique' => $validated["identifiant_{$suffixe}"]], $champs);
+        }
+
+        return Partie::create($champs + ['identifiant_unique' => null]);
     }
 
     // ─────────────────────────────────────────
@@ -572,15 +589,14 @@ class ReclamationController extends Controller
             'typesAffaire'     => TypeAffaire::orderBy('affaire')->get(['id', 'affaire']),
             // L'institution (partie est_entraide = true) : généralement le المشتكي
             'institution'      => Partie::where('est_entraide', true)->first(['id', 'nom_partie']),
-        ] + $this->donneesParties();
+        ];
     }
 
     /**
      * Règles de validation du bloc « dossier ».
      *
      *  - type judiciaire : درجة التقاضي، المحكمة et الشعبة sont obligatoires ;
-     *    role_reclamant (صفة المشتكي : مدعي / مدعى عليه) est facultatif (défaut : مدعي si le
-     *    المشتكي est l'institution, sinon مدعى عليه) ;
+     *    المشتكي (المدعي) et المشتكى عليه (المدعى عليه) sont les 2 parties de la réclamation ;
      *  - autres types : tous les champs sont ignorés (remis à null par champsDossier()) ;
      *  - cohérence : la محكمة doit appartenir à la درجة choisie.
      */
@@ -605,7 +621,6 @@ class ReclamationController extends Controller
             'id_degre'        => [$obligatoire, 'integer', 'exists:degre_juridictions,id'],
             'id_tribunal'     => $regleTribunal,
             'id_type_affaire' => [$obligatoire, 'integer', 'exists:type_affaires,id'],
-            'role_reclamant'  => ['nullable', Rule::in(['demandeur', 'defendeur'])],
         ];
     }
 
@@ -619,7 +634,6 @@ class ReclamationController extends Controller
             'id_tribunal.exists'       => 'المحكمة المحددة غير موجودة أو لا تنتمي إلى درجة التقاضي المختارة.',
             'id_type_affaire.required' => 'يرجى اختيار نوع القضية (الشعبة).',
             'id_type_affaire.exists'   => 'نوع القضية المحدد غير موجود.',
-            'role_reclamant.in'        => 'صفة المشتكي غير صالحة.',
         ];
     }
 
@@ -630,7 +644,6 @@ class ReclamationController extends Controller
             'id_degre'        => 'درجة التقاضي',
             'id_tribunal'     => 'المحكمة',
             'id_type_affaire' => 'نوع القضية',
-            'role_reclamant'  => 'صفة المشتكي',
         ];
     }
 
@@ -638,15 +651,14 @@ class ReclamationController extends Controller
      * Valeurs des champs « dossier » à enregistrer avec la réclamation.
      *
      *  - type ≠ judiciaire : tous remis à null (la réclamation n'est pas un dossier) ;
-     *  - type judiciaire   : valeurs saisies ; المدعي / المدعى عليه = المشتكي et الطرف الآخر selon
-     *    role_reclamant (défaut : المشتكي = المدعي s'il est l'institution, sinon المدعى عليه) ;
+     *  - type judiciaire   : valeurs saisies ; المدعي = المشتكي, المدعى عليه = المشتكى عليه ;
      *  - modification sans aucun de ces champs dans la requête (ex. changement rapide
      *    de statut depuis la fiche) : rien n'est modifié.
      */
     private function champsDossier(array $validated, Request $request, ?Partie $reclamant, ?Partie $contre, bool $modification = false): array
     {
         $cles = ['id_degre', 'id_tribunal', 'id_type_affaire', 'id_demandeur', 'id_defendeur', 'numero_reclamation'];
-        $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire', 'role_reclamant'];
+        $clesRequete = ['id_degre', 'id_tribunal', 'id_type_affaire'];
 
         $estJudiciaire = (int) $validated['id_type_reclamation'] === TypeReclamation::idJudiciaire();
 
@@ -658,16 +670,14 @@ class ReclamationController extends Controller
             return [];
         }
 
-        $role = $validated['role_reclamant']
-            ?? ($reclamant?->est_entraide ? 'demandeur' : 'defendeur');
-
         return [
             'id_degre'        => $validated['id_degre'] ?? null,
             'id_tribunal'     => $validated['id_tribunal'] ?? null,
             'id_type_affaire' => $validated['id_type_affaire'] ?? null,
             'numero_reclamation' => $validated['numero_reclamation'] ?? null,
-            'id_demandeur'    => $role === 'demandeur' ? $reclamant?->id : $contre?->id,
-            'id_defendeur'    => $role === 'demandeur' ? $contre?->id : $reclamant?->id,
+            // المشتكي = المدعي ; المشتكى عليه = المدعى عليه
+            'id_demandeur'    => $reclamant?->id,
+            'id_defendeur'    => $contre?->id,
         ];
     }
 
