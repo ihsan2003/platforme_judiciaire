@@ -42,14 +42,14 @@ class ReclamationController extends Controller
     public function index(Request $request)
     {
         $reclamations = Reclamation::with([
-                'partieReclamant.categorie',
+                'partieReclamant', 'partieContre.categorie',
                 'typeReclamation',
                 'statut',
                 'actions' => fn($q) => $q->latest()->limit(1),
             ])
             ->when($request->statut,   fn($q, $v) => $q->whereHas('statut', fn($q) => $q->where('id', $v)))
             ->when($request->categorie, fn($q, $v) =>
-                $q->whereHas('partieReclamant', fn($q) => $q->where('id_categorie_partie', $v))
+                $q->whereHas('partieContre', fn($q) => $q->where('id_categorie_partie', $v))
             )
             ->when($request->type_reclamation, fn($q, $v) => $q->where('id_type_reclamation', $v))
             ->when($request->search, fn($q, $v) =>
@@ -89,13 +89,13 @@ class ReclamationController extends Controller
                 ),
                 'reclamant' => fn($q, $dir) => $q->orderBy(
                     Partie::select('nom_partie')
-                        ->whereColumn('parties.id', 'reclamations.id_partie_reclamant'),
+                        ->whereColumn('parties.id', 'reclamations.id_partie_contre'),
                     $dir
                 ),
                 'type' => fn($q, $dir) => $q->orderBy(
                     CategoriePartie::select('categorie_partie')
                         ->join('parties', 'parties.id_categorie_partie', '=', 'categorie_parties.id')
-                        ->whereColumn('parties.id', 'reclamations.id_partie_reclamant'),
+                        ->whereColumn('parties.id', 'reclamations.id_partie_contre'),
                     $dir
                 ),
             ], 'date', 'desc')

@@ -124,7 +124,7 @@
 
             <div class="col-md-4 col-lg-2">
                 <label class="form-label small text-muted fw-semibold">
-                    نوع المشتكي
+                    فئة المشتكى عليه
                 </label>
 
                 <select name="categorie" class="form-select">
@@ -212,11 +212,11 @@
             <thead class="table-light">
                 <tr>
                     <x-sortable-th column="reclamant" class="pe-3 text-muted small fw-semibold">
-                        المشتكي
+                        المشتكى عليه
                     </x-sortable-th>
  
                     <x-sortable-th column="type" class="text-muted small fw-semibold">
-                         نوع المشتكي
+                         فئة المشتكى عليه
                     </x-sortable-th>
  
                     <x-sortable-th column="numero" class="text-muted small fw-semibold">
@@ -276,19 +276,19 @@
 
                     <td class="pe-3">
                         <div class="fw-semibold">
-                            {{ $reclamation->partieReclamant?->nom_partie ?? '—' }}
+                            {{ $reclamation->partieContre?->nom_partie ?? '—' }}
                         </div>
 
-                        @if($reclamation->partieReclamant?->email)
+                        @if($reclamation->partieContre?->email)
                             <div class="text-muted small">
-                                {{ $reclamation->partieReclamant->email }}
+                                {{ $reclamation->partieContre->email }}
                             </div>
                         @endif
                     </td>
 
                     <td>
                         <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-                            {{ $reclamation->partieReclamant?->categorie?->categorie_partie ?? '—' }}
+                            {{ $reclamation->partieContre?->categorie?->categorie_partie ?? '—' }}
                         </span>
                     </td>
 
