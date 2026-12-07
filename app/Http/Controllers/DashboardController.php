@@ -677,27 +677,30 @@ class DashboardController extends Controller
         $data = DB::table('regions')
             ->leftJoin('provinces', 'regions.id', '=', 'provinces.id_region')
             ->leftJoin('tribunaux', 'provinces.id', '=', 'tribunaux.id_province')
-            // Jointure cascade pour compter les dossiers
-            ->leftJoin('dossier_tribunaux', 'tribunaux.id', '=', 'dossier_tribunaux.id_tribunal')
-            ->leftJoin('dossier_judiciaires', function ($join) use ($annee) {
-                $join->on('dossier_tribunaux.id_dossier', '=', 'dossier_judiciaires.id');
-                if ($annee) {
-                    $join->whereRaw('YEAR(dossier_judiciaires.date_ouverture) = ?', [$annee]);
-                }
-            })
             ->select(
                 'regions.id',
                 'regions.region as nom_region',
-                DB::raw('COUNT(DISTINCT dossier_judiciaires.id) as total_dossiers'),
                 DB::raw('COUNT(DISTINCT tribunaux.id) as total_tribunaux')
             )
             ->groupBy('regions.id', 'regions.region')
             ->orderBy('regions.id')
             ->get();
 
-        // Réclamations et avertissements : rattachés à une région via leur province (id_province → provinces.id_region)
+        // Dossiers : région de la commune choisie à la création ; à défaut, région de la province du tribunal
+        $dossiers = DB::table('dossier_tribunaux')
+            ->leftJoin('communes', 'communes.id', '=', 'dossier_tribunaux.id_commune')
+            ->join('tribunaux', 'tribunaux.id', '=', 'dossier_tribunaux.id_tribunal')
+            ->join('provinces', 'provinces.id', '=', DB::raw('COALESCE(communes.id_province, tribunaux.id_province)'))
+            ->join('dossier_judiciaires', 'dossier_judiciaires.id', '=', 'dossier_tribunaux.id_dossier')
+            ->when($annee, fn ($q) => $q->whereRaw('YEAR(dossier_judiciaires.date_ouverture) = ?', [$annee]))
+            ->selectRaw('provinces.id_region as id_region, COUNT(DISTINCT dossier_judiciaires.id) as total')
+            ->groupBy('provinces.id_region')
+            ->pluck('total', 'id_region');
+
+        // Réclamations et avertissements : région de la commune choisie, à défaut de leur province
         $parRegion = fn (string $table, string $colonneDate) => DB::table($table)
-            ->join('provinces', "{$table}.id_province", '=', 'provinces.id')
+            ->leftJoin('communes', 'communes.id', '=', "{$table}.id_commune")
+            ->join('provinces', 'provinces.id', '=', DB::raw("COALESCE(communes.id_province, {$table}.id_province)"))
             ->whereNull("{$table}.deleted_at")
             ->when($annee, fn ($q) => $q->whereRaw("YEAR({$table}.{$colonneDate}) = ?", [$annee]))
             ->selectRaw('provinces.id_region as id_region, COUNT(*) as total')
@@ -707,7 +710,8 @@ class DashboardController extends Controller
         $reclamations   = $parRegion('reclamations', 'date_reception');
         $avertissements = $parRegion('avertissements', 'date_avertissement');
 
-        $data->each(function ($ligne) use ($reclamations, $avertissements) {
+        $data->each(function ($ligne) use ($dossiers, $reclamations, $avertissements) {
+            $ligne->total_dossiers       = (int) $dossiers->get($ligne->id, 0);
             $ligne->total_reclamations   = (int) $reclamations->get($ligne->id, 0);
             $ligne->total_avertissements = (int) $avertissements->get($ligne->id, 0);
         });

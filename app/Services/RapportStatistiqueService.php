@@ -143,7 +143,8 @@ class RapportStatistiqueService
                     ->orWhereDate('date_fin', '>=', $this->debut);
             })
             ->join('tribunaux', 'tribunaux.id', '=', 'dossier_tribunaux.id_tribunal')
-            ->join('provinces', 'provinces.id', '=', 'tribunaux.id_province')
+            ->leftJoin('communes', 'communes.id', '=', 'dossier_tribunaux.id_commune')
+            ->join('provinces', 'provinces.id', '=', DB::raw('COALESCE(communes.id_province, tribunaux.id_province)'))
             ->join('regions', 'regions.id', '=', 'provinces.id_region')
             ->join('degre_juridictions', 'degre_juridictions.id', '=', 'dossier_tribunaux.id_degre')
             ->select(
@@ -162,7 +163,8 @@ class RapportStatistiqueService
                     ->orWhereDate('date_fin', '>=', $this->debut);
             })
             ->join('tribunaux', 'tribunaux.id', '=', 'dossier_tribunaux.id_tribunal')
-            ->join('provinces', 'provinces.id', '=', 'tribunaux.id_province')
+            ->leftJoin('communes', 'communes.id', '=', 'dossier_tribunaux.id_commune')
+            ->join('provinces', 'provinces.id', '=', DB::raw('COALESCE(communes.id_province, tribunaux.id_province)'))
             ->join('regions', 'regions.id', '=', 'provinces.id_region')
             ->select(
                 'regions.region',
