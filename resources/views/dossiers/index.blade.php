@@ -254,13 +254,12 @@
 
                     <td class="text-muted small">
                         {{
-                            $dossier->dossierTribunaux
-                                ->sortBy('date_debut')
-                                ->first()
-                                ?->tribunal
-                                ?->province
-                                ?->region
-                                ?->region ?? '—'
+                            ($dossier->dossierTribunaux->sortBy('date_debut')
+                                ->first(fn($dt) => $dt->commune)
+                                ?->commune?->province?->region?->region)
+                            ?? $dossier->dossierTribunaux->sortBy('date_debut')->first()
+                                ?->tribunal?->province?->region?->region
+                            ?? '—'
                         }}
                     </td>
 

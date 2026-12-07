@@ -40,6 +40,7 @@ class DossierJudiciaireController extends Controller
                 'typeAffaire',
                 'statut',
                 'dossierTribunaux.tribunal.province.region',
+                'dossierTribunaux.commune.province.region',
                 'recours' => fn($q) => $q->latest('date_recours'),
             ])
             ->when($request->type, fn($q, $v) => $q->parType($v))
@@ -87,12 +88,18 @@ class DossierJudiciaireController extends Controller
                         ->whereColumn('recours.id_dossier_recours', 'dossier_judiciaires.id'),
                     $dir
                 ),
+                // Région choisie à la création (via la commune) ; à défaut, celle du tribunal
                 'region' => fn($q, $dir) => $q->orderBy(
-                    Region::select('region')
+                    Region::selectRaw('regions.region')
                         ->join('provinces', 'provinces.id_region', '=', 'regions.id')
-                        ->join('tribunaux', 'tribunaux.id_province', '=', 'provinces.id')
-                        ->join('dossier_tribunaux', 'dossier_tribunaux.id_tribunal', '=', 'tribunaux.id')
+                        ->leftJoin('communes', 'communes.id_province', '=', 'provinces.id')
+                        ->leftJoin('tribunaux', 'tribunaux.id_province', '=', 'provinces.id')
+                        ->join('dossier_tribunaux', function ($j) {
+                            $j->on('dossier_tribunaux.id_commune', '=', 'communes.id')
+                              ->orOn('dossier_tribunaux.id_tribunal', '=', 'tribunaux.id');
+                        })
                         ->whereColumn('dossier_tribunaux.id_dossier', 'dossier_judiciaires.id')
+                        ->orderByRaw('dossier_tribunaux.id_commune IS NULL')
                         ->limit(1),
                     $dir
                 ),
