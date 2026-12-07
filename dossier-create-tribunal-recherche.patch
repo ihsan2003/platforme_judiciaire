@@ -1,0 +1,234 @@
+From 6e6e63b60d396d1e9fac4b064f1946b81b4065f8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 14:13:53 +0000
+Subject: [PATCH] =?UTF-8?q?Dossier=20(cr=C3=A9ation):=20tribunal=20en=20ch?=
+ =?UTF-8?q?amp=20de=20recherche=20ind=C3=A9pendant=20de=20la=20province/co?=
+ =?UTF-8?q?mmune?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../DossierJudiciaireController.php           |  14 +-
+ resources/views/dossiers/create.blade.php     | 137 ++++++++++++++----
+ 2 files changed, 121 insertions(+), 30 deletions(-)
+
+diff --git a/app/Http/Controllers/DossierJudiciaireController.php b/app/Http/Controllers/DossierJudiciaireController.php
+index 299a16c..12b8da3 100644
+--- a/app/Http/Controllers/DossierJudiciaireController.php
++++ b/app/Http/Controllers/DossierJudiciaireController.php
+@@ -120,7 +120,19 @@ public function create()
+         $regions          = Region::orderBy('region')->get();
+         $premierDegre     = DegreeJuridiction::premierDegre();
+ 
+-        return view('dossiers.create', compact('typesAffaire', 'typesDocuments', 'regions', 'premierDegre'));
++        // Tribunaux de première instance : champ de recherche indépendant de la province / commune
++        $tribunaux = Tribunal::with('province:id,province')
++            ->where('id_degre', $premierDegre?->id)
++            ->orderBy('nom_tribunal')
++            ->get(['id', 'nom_tribunal', 'id_province'])
++            ->map(fn ($t) => [
++                'id'       => $t->id,
++                'nom'      => $t->nom_tribunal,
++                'province' => $t->province?->province,
++            ])
++            ->values();
++
++        return view('dossiers.create', compact('typesAffaire', 'typesDocuments', 'regions', 'premierDegre', 'tribunaux'));
+     }
+ 
+     // ================= STORE =================
+diff --git a/resources/views/dossiers/create.blade.php b/resources/views/dossiers/create.blade.php
+index 2e6f7c2..3125587 100644
+--- a/resources/views/dossiers/create.blade.php
++++ b/resources/views/dossiers/create.blade.php
+@@ -104,12 +104,17 @@ class="form-select @error('id_type_affaire') is-invalid @enderror"
+                                         </div>
+                                         <div class="col-md-6">
+                                             <label class="small mb-1">المحكمة <span class="text-danger">*</span></label>
+-                                            <select id="create_tribunal" name="id_tribunal"
+-                                                    class="form-select form-select-sm @error('id_tribunal') is-invalid @enderror"
+-                                                    data-degre="{{ $premierDegre?->id }}" disabled required>
+-                                                <option value="">— اختر الإقليم أولاً —</option>
+-                                            </select>
+-                                            @error('id_tribunal')<div class="invalid-feedback">{{ $message }}</div>@enderror
++                                            <div class="position-relative" id="tribunal-combobox">
++                                                <input type="text" id="create_tribunal_search"
++                                                       class="form-control form-control-sm @error('id_tribunal') is-invalid @enderror"
++                                                       placeholder="ابحث عن المحكمة واخترها..." autocomplete="off"
++                                                       role="combobox" aria-expanded="false" aria-controls="create_tribunal_list">
++                                                <input type="hidden" id="create_tribunal" name="id_tribunal" value="{{ old('id_tribunal') }}">
++                                                <ul id="create_tribunal_list" class="list-group position-absolute w-100 shadow-sm d-none"
++                                                    role="listbox" style="max-height:240px;overflow-y:auto;z-index:1050;"></ul>
++                                            </div>
++                                            @error('id_tribunal')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
++                                            <div class="invalid-feedback" id="tribunal-client-error">يرجى اختيار محكمة من القائمة.</div>
+                                         </div>
+                                         <div class="col-md-6">
+                                             <label class="small mb-1">الغرفة</label>
+@@ -234,16 +239,13 @@ class="btn btn-outline-secondary">
+ @push('scripts')
+     @vite('resources/js/numero-dossier.js')
+     <script>
+-    /* Cascade Région > Province > (Commune) / Tribunal de première instance */
++    /* Cascade Région > Province > Commune (indépendante du tribunal) */
+     (function () {
+         const selRegion   = document.getElementById('create_region');
+         const selProvince = document.getElementById('create_province');
+         const selCommune  = document.getElementById('create_commune');
+-        const selTribunal = document.getElementById('create_tribunal');
+-        const selChambre  = document.getElementById('create_chambre');
+-        if (!selRegion || !selProvince || !selTribunal) return;
++        if (!selRegion || !selProvince || !selCommune) return;
+ 
+-        const degreId = selTribunal.dataset.degre;
+         const reset = (sel, ph) => { sel.innerHTML = `<option value="">${ph}</option>`; sel.disabled = true; };
+         const remplir = (sel, items, ph, label) => {
+             sel.innerHTML = `<option value="">${ph}</option>` +
+@@ -254,8 +256,6 @@ class="btn btn-outline-secondary">
+         selRegion.addEventListener('change', async function () {
+             reset(selProvince, '— جاري التحميل... —');
+             reset(selCommune, '— اختر الإقليم أولاً —');
+-            reset(selTribunal, '— اختر الإقليم أولاً —');
+-            reset(selChambre, '— اختر المحكمة أولاً —');
+             if (!this.value) { reset(selProvince, '— اختر الجهة أولاً —'); return; }
+             try {
+                 const data = await (await fetch(`/api/regions/${this.value}/provinces`)).json();
+@@ -263,27 +263,37 @@ class="btn btn-outline-secondary">
+             } catch { reset(selProvince, '— خطأ —'); }
+         });
+ 
+-        selProvince.addEventListener('change', async function () {
++        selProvince.addEventListener('change', function () {
+             reset(selCommune, '— جاري التحميل... —');
+-            reset(selTribunal, '— جاري التحميل... —');
+-            reset(selChambre, '— اختر المحكمة أولاً —');
+-            if (!this.value) {
+-                reset(selCommune, '— اختر الإقليم أولاً —');
+-                reset(selTribunal, '— اختر الإقليم أولاً —');
+-                return;
+-            }
++            if (!this.value) { reset(selCommune, '— اختر الإقليم أولاً —'); return; }
+             fetch(`/api/provinces/${this.value}/communes`).then(r => r.json()).then(data => {
+                 if (!data.length) { reset(selCommune, '— لا توجد جماعات لهذا الإقليم —'); return; }
+                 remplir(selCommune, data, '— اختر الجماعة —', 'commune');
+             }).catch(() => reset(selCommune, '— خطأ —'));
+-            try {
+-                const data = await (await fetch(`/api/provinces/${this.value}/degres/${degreId}/tribunaux`)).json();
+-                if (!data.length) { reset(selTribunal, '— لا توجد محاكم متاحة —'); return; }
+-                remplir(selTribunal, data, '— اختر المحكمة —', 'nom_tribunal');
+-            } catch { reset(selTribunal, '— خطأ —'); }
+         });
++    })();
+ 
+-        // Chambres du tribunal choisi (facultatif)
++    /* Tribunal : champ de recherche + sélection (indépendant de la province / commune) */
++    (function () {
++        const tribunaux  = @json($tribunaux);
++        const input      = document.getElementById('create_tribunal_search');
++        const hidden     = document.getElementById('create_tribunal');
++        const list       = document.getElementById('create_tribunal_list');
++        const selChambre = document.getElementById('create_chambre');
++        const errClient  = document.getElementById('tribunal-client-error');
++        if (!input || !hidden || !list) return;
++
++        // Normalisation arabe : sans tashkil, variantes de l'alif et ى/ي, ة/ه
++        const norm = s => (s || '').toString().toLowerCase()
++            .replace(/[\u064B-\u0652\u0640]/g, '')
++            .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
++            .replace(/\s+/g, ' ').trim();
++        const esc = s => (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
++
++        let actifs = [];
++        let index  = -1;
++
++        const reset = (sel, ph) => { sel.innerHTML = `<option value="">${ph}</option>`; sel.disabled = true; };
+         async function chargerChambres(idTribunal, preselect = '') {
+             if (!selChambre) return;
+             if (!idTribunal) { reset(selChambre, '— اختر المحكمة أولاً —'); return; }
+@@ -291,11 +301,80 @@ class="btn btn-outline-secondary">
+             try {
+                 const data = await (await fetch(`/api/tribunaux/${idTribunal}/chambres`)).json();
+                 if (!data.length) { reset(selChambre, '— لا توجد غرف لهذه المحكمة —'); return; }
+-                remplir(selChambre, data, '— بدون غرفة —', 'chambre');
++                selChambre.innerHTML = '<option value="">— بدون غرفة —</option>' +
++                    data.map(i => `<option value="${i.id}">${esc(i.chambre)}</option>`).join('');
++                selChambre.disabled = false;
+                 if (preselect) selChambre.value = preselect;
+             } catch { reset(selChambre, '— خطأ —'); }
+         }
+-        selTribunal.addEventListener('change', function () { chargerChambres(this.value); });
++
++        function afficher() {
++            const q = norm(input.value);
++            actifs = tribunaux.filter(t => !q || norm(t.nom).includes(q) || norm(t.province).includes(q));
++            index = actifs.length ? 0 : -1;
++            list.innerHTML = actifs.length
++                ? actifs.map((t, i) => `<li class="list-group-item list-group-item-action py-1 small${i === index ? ' active' : ''}"
++                        role="option" data-i="${i}" style="cursor:pointer;">
++                        ${esc(t.nom)}${t.province ? ` <span class="${i === index ? '' : 'text-muted'}">— ${esc(t.province)}</span>` : ''}</li>`).join('')
++                : '<li class="list-group-item py-1 small text-muted">لا توجد نتائج</li>';
++            list.classList.remove('d-none');
++            input.setAttribute('aria-expanded', 'true');
++        }
++        function masquer() { list.classList.add('d-none'); input.setAttribute('aria-expanded', 'false'); }
++        function surligner() {
++            list.querySelectorAll('[data-i]').forEach((li, i) => {
++                li.classList.toggle('active', i === index);
++                if (i === index) li.scrollIntoView({ block: 'nearest' });
++            });
++        }
++        function choisir(t) {
++            input.value  = t.nom;
++            hidden.value = t.id;
++            input.classList.remove('is-invalid');
++            errClient.style.display = 'none';
++            masquer();
++            chargerChambres(t.id);
++        }
++
++        input.addEventListener('focus', afficher);
++        input.addEventListener('input', function () {
++            // Toute modification du texte invalide la sélection précédente
++            if (hidden.value) { hidden.value = ''; chargerChambres(''); }
++            afficher();
++        });
++        input.addEventListener('keydown', function (e) {
++            if (e.key === 'ArrowDown') { e.preventDefault(); if (list.classList.contains('d-none')) afficher(); else { index = Math.min(index + 1, actifs.length - 1); surligner(); } }
++            else if (e.key === 'ArrowUp') { e.preventDefault(); index = Math.max(index - 1, 0); surligner(); }
++            else if (e.key === 'Enter') { if (!list.classList.contains('d-none') && actifs[index]) { e.preventDefault(); choisir(actifs[index]); } }
++            else if (e.key === 'Escape') { masquer(); }
++        });
++        list.addEventListener('mousedown', function (e) {
++            const li = e.target.closest('[data-i]');
++            if (li) { e.preventDefault(); choisir(actifs[+li.dataset.i]); }
++        });
++        input.addEventListener('blur', function () {
++            masquer();
++            // Texte saisi sans sélection : on le vide pour éviter toute ambiguïté
++            if (!hidden.value) input.value = '';
++        });
++
++        // Valeur précédente (erreur de validation) ou sélection existante
++        if (hidden.value) {
++            const t = tribunaux.find(x => String(x.id) === String(hidden.value));
++            if (t) { input.value = t.nom; chargerChambres(t.id, @json(old('id_chambre'))); }
++        } else {
++            reset(selChambre, '— اختر المحكمة أولاً —');
++        }
++
++        // Le tribunal est obligatoire : bloque l'envoi tant qu'aucun choix n'est fait dans la liste
++        input.closest('form')?.addEventListener('submit', function (e) {
++            if (!hidden.value) {
++                e.preventDefault();
++                input.classList.add('is-invalid');
++                errClient.style.display = 'block';
++                input.focus();
++            }
++        });
+     })();
+     </script>
+ @endpush
+-- 
+2.43.0
+

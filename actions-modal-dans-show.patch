@@ -1,0 +1,325 @@
+From b56afd6d1fad5f0dbe41b066673d519ddb9d0423 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 13:58:52 +0000
+Subject: [PATCH] =?UTF-8?q?R=C3=A9clamation:=20modification=20d'une=20acti?=
+ =?UTF-8?q?on=20dans=20l'onglet=20suivi=20(show)=20au=20lieu=20de=20la=20p?=
+ =?UTF-8?q?age=20edit?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../Controllers/ReclamationController.php     |  14 +-
+ resources/views/reclamations/edit.blade.php   | 126 ------------------
+ resources/views/reclamations/show.blade.php   |  93 +++++++++++++
+ 3 files changed, 97 insertions(+), 136 deletions(-)
+
+diff --git a/app/Http/Controllers/ReclamationController.php b/app/Http/Controllers/ReclamationController.php
+index 9434ed2..1feb326 100644
+--- a/app/Http/Controllers/ReclamationController.php
++++ b/app/Http/Controllers/ReclamationController.php
+@@ -239,11 +239,12 @@ public function show(Reclamation $reclamation)
+         $structures = Structure::with(['typeStructure', 'enfants.enfants'])
+                 ->whereNull('id_parent')
+                 ->get();
++        $structuresAction = Structure::orderBy('nom')->get(['id', 'nom']); // modal de modification d'une action
+         $statuts        = StatutReclamation::orderBy('statut_reclamation')->get();
+         $typesDocuments = TypeDocument::all();
+ 
+         return view('reclamations.show', compact(
+-            'reclamation', 'typesAction', 'structures', 'statuts', 'typesDocuments',
++            'reclamation', 'typesAction', 'structures', 'structuresAction', 'statuts', 'typesDocuments',
+             'typesJugement', 'juges'
+         ));
+     }
+@@ -279,7 +280,6 @@ public function edit(Reclamation $reclamation)
+             'typeReclamation',
+             'statut',
+             'province',
+-            'actions' => fn($q) => $q->with(['typeAction', 'structure'])->orderByDesc('date_action')->orderByDesc('id'),
+         ]);
+ 
+         $categories = CategoriePartie::orderBy('categorie_partie')->get();
+@@ -288,17 +288,11 @@ public function edit(Reclamation $reclamation)
+ 
+         $typesReclamation = TypeReclamation::orderBy('type_reclamation')->get();
+ 
+-        // Pour la modification des actions (suivi)
+-        $typesAction      = TypeAction::orderBy('type_action')->get();
+-        $structuresAction = Structure::orderBy('nom')->get(['id', 'nom']);
+-
+         return view('reclamations.edit', $this->donneesLocalisation($reclamation) + $this->donneesDossier() + compact(
+             'reclamation',
+             'categories',
+             'statuts',
+-            'typesReclamation',
+-            'typesAction',
+-            'structuresAction'
++            'typesReclamation'
+         ));
+     }
+ 
+@@ -481,7 +475,7 @@ public function updateAction(Request $request, Reclamation $reclamation, ActionR
+         ]);
+ 
+         return redirect()
+-            ->route('reclamations.edit', $reclamation)
++            ->to(route('reclamations.show', $reclamation) . '#tab-suivi')
+             ->with('success', 'تم تعديل الإجراء بنجاح.');
+     }
+ 
+diff --git a/resources/views/reclamations/edit.blade.php b/resources/views/reclamations/edit.blade.php
+index 0a36eaa..cd007e0 100644
+--- a/resources/views/reclamations/edit.blade.php
++++ b/resources/views/reclamations/edit.blade.php
+@@ -109,123 +109,6 @@ class="btn btn-outline-secondary">
+             </div>
+         </form>
+ 
+-        {{-- ═══ تعديل الإجراءات (hors du formulaire principal pour éviter les formulaires imbriqués) ═══ --}}
+-        <div class="card border-0 shadow-sm mt-4" id="section-actions">
+-            <div class="card-header bg-white fw-semibold">
+-                <i class="bi bi-clock-history me-2 text-primary"></i>الإجراءات
+-                <span class="badge bg-primary ms-1">{{ $reclamation->actions->count() }}</span>
+-            </div>
+-            <div class="card-body p-0">
+-                @if($reclamation->actions->isEmpty())
+-                    <p class="text-muted small text-center my-4">لا توجد إجراءات مسجلة لهذه الشكاية.</p>
+-                @else
+-                    <div class="table-responsive">
+-                        <table class="table table-hover align-middle mb-0">
+-                            <thead class="table-light">
+-                                <tr>
+-                                    <th>نوع الإجراء</th>
+-                                    <th>التاريخ</th>
+-                                    <th>الهيكل</th>
+-                                    <th>ملاحظات</th>
+-                                    <th style="width:90px;"></th>
+-                                </tr>
+-                            </thead>
+-                            <tbody>
+-                                @foreach($reclamation->actions as $action)
+-                                    <tr>
+-                                        <td>{{ $action->typeAction?->type_action ?? '—' }}</td>
+-                                        <td>{{ $action->date_action?->format('Y/m/d') ?? '—' }}</td>
+-                                        <td>{{ $action->structure?->nom ?? '—' }}</td>
+-                                        <td class="small text-muted">{{ \Illuminate\Support\Str::limit($action->commentaire, 80) ?: '—' }}</td>
+-                                        <td class="text-end">
+-                                            <button type="button" class="btn btn-sm btn-outline-primary"
+-                                                    data-bs-toggle="modal"
+-                                                    data-bs-target="#modal-action-{{ $action->id }}">
+-                                                <i class="bi bi-pencil"></i> تعديل
+-                                            </button>
+-                                        </td>
+-                                    </tr>
+-                                @endforeach
+-                            </tbody>
+-                        </table>
+-                    </div>
+-                @endif
+-            </div>
+-        </div>
+-
+-        @foreach($reclamation->actions as $action)
+-            @php $reouvrir = (int) old('_action_id') === $action->id; @endphp
+-            <div class="modal fade" id="modal-action-{{ $action->id }}" tabindex="-1" aria-hidden="true"
+-                 @if($reouvrir) data-reopen="1" @endif>
+-                <div class="modal-dialog modal-dialog-centered">
+-                    <form class="modal-content" method="POST"
+-                          action="{{ route('reclamations.actions.update', [$reclamation, $action]) }}">
+-                        @csrf
+-                        @method('PUT')
+-                        <input type="hidden" name="_action_id" value="{{ $action->id }}">
+-
+-                        <div class="modal-header">
+-                            <h6 class="modal-title fw-bold">
+-                                <i class="bi bi-pencil-square me-1 text-primary"></i>تعديل الإجراء
+-                            </h6>
+-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+-                        </div>
+-
+-                        <div class="modal-body">
+-                            @if($reouvrir && $errors->any())
+-                                <div class="alert alert-danger small py-2">
+-                                    @foreach($errors->all() as $err)<div>{{ $err }}</div>@endforeach
+-                                </div>
+-                            @endif
+-
+-                            <div class="mb-3">
+-                                <label class="form-label fw-semibold small">نوع الإجراء <span class="text-danger">*</span></label>
+-                                <select name="id_type_action" class="form-select" required>
+-                                    @foreach($typesAction as $type)
+-                                        <option value="{{ $type->id }}"
+-                                            @selected((int) ($reouvrir ? old('id_type_action') : $action->id_type_action) === $type->id)>
+-                                            {{ $type->type_action }}
+-                                        </option>
+-                                    @endforeach
+-                                </select>
+-                            </div>
+-
+-                            <div class="mb-3">
+-                                <label class="form-label fw-semibold small">التاريخ <span class="text-danger">*</span></label>
+-                                <input type="date" name="date_action" class="form-control" required
+-                                       value="{{ $reouvrir ? old('date_action') : $action->date_action?->format('Y-m-d') }}">
+-                            </div>
+-
+-                            <div class="mb-3">
+-                                <label class="form-label fw-semibold small">الهيكل</label>
+-                                <select name="id_structure" class="form-select">
+-                                    <option value="">— بدون —</option>
+-                                    @foreach($structuresAction as $structure)
+-                                        <option value="{{ $structure->id }}"
+-                                            @selected((int) ($reouvrir ? old('id_structure') : $action->id_structure) === $structure->id)>
+-                                            {{ $structure->nom }}
+-                                        </option>
+-                                    @endforeach
+-                                </select>
+-                            </div>
+-
+-                            <div class="mb-0">
+-                                <label class="form-label fw-semibold small">ملاحظات</label>
+-                                <textarea name="commentaire" class="form-control" rows="4"
+-                                          maxlength="7000">{{ $reouvrir ? old('commentaire') : $action->commentaire }}</textarea>
+-                            </div>
+-                        </div>
+-
+-                        <div class="modal-footer">
+-                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+-                            <button type="submit" class="btn btn-primary btn-sm">
+-                                <i class="bi bi-check-lg ms-1"></i>حفظ
+-                            </button>
+-                        </div>
+-                    </form>
+-                </div>
+-            </div>
+-        @endforeach
+     </div>
+ </div>
+ 
+@@ -243,12 +126,3 @@ class="btn btn-outline-secondary">
+     }
+ </style>
+ @endpush
+-
+-@push('scripts')
+-<script>
+-    document.addEventListener('DOMContentLoaded', function () {
+-        const m = document.querySelector('.modal[data-reopen="1"]');
+-        if (m && window.bootstrap) { new bootstrap.Modal(m).show(); }
+-    });
+-</script>
+-@endpush
+diff --git a/resources/views/reclamations/show.blade.php b/resources/views/reclamations/show.blade.php
+index 285432d..21214ef 100644
+--- a/resources/views/reclamations/show.blade.php
++++ b/resources/views/reclamations/show.blade.php
+@@ -620,6 +620,13 @@ class="btn btn-primary px-4">
+ 
+                                                     </div>
+ 
++                                                    <button type="button"
++                                                            class="btn btn-sm btn-outline-primary"
++                                                            data-bs-toggle="modal"
++                                                            data-bs-target="#modal-action-{{ $action->id }}">
++                                                        <i class="bi bi-pencil me-1"></i>تعديل
++                                                    </button>
++
+                                                 </div>
+ 
+                                                 {{-- commentaire --}}
+@@ -893,6 +900,92 @@ class="btn btn-primary px-4">
+ 
+ @endsection
+ @push('scripts')
++{{-- Modals de modification des actions (hors de la timeline pour éviter les soucis de z-index) --}}
++@foreach($reclamation->actions as $action)
++    @php $reouvrir = (int) old('_action_id') === $action->id; @endphp
++    <div class="modal fade" id="modal-action-{{ $action->id }}" tabindex="-1" aria-hidden="true"
++         @if($reouvrir) data-reopen="1" @endif>
++        <div class="modal-dialog modal-dialog-centered">
++            <form class="modal-content" method="POST"
++                  action="{{ route('reclamations.actions.update', [$reclamation, $action]) }}">
++                @csrf
++                @method('PUT')
++                <input type="hidden" name="_action_id" value="{{ $action->id }}">
++
++                <div class="modal-header">
++                    <h6 class="modal-title fw-bold">
++                        <i class="bi bi-pencil-square me-1 text-primary"></i>تعديل الإجراء
++                    </h6>
++                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
++                </div>
++
++                <div class="modal-body">
++                    @if($reouvrir && $errors->any())
++                        <div class="alert alert-danger small py-2">
++                            @foreach($errors->all() as $err)<div>{{ $err }}</div>@endforeach
++                        </div>
++                    @endif
++
++                    <div class="mb-3">
++                        <label class="form-label fw-semibold small">نوع الإجراء <span class="text-danger">*</span></label>
++                        <select name="id_type_action" class="form-select" required>
++                            @foreach($typesAction as $type)
++                                <option value="{{ $type->id }}"
++                                    @selected((int) ($reouvrir ? old('id_type_action') : $action->id_type_action) === $type->id)>
++                                    {{ $type->type_action }}
++                                </option>
++                            @endforeach
++                        </select>
++                    </div>
++
++                    <div class="mb-3">
++                        <label class="form-label fw-semibold small">التاريخ <span class="text-danger">*</span></label>
++                        <input type="date" name="date_action" class="form-control" required
++                               value="{{ $reouvrir ? old('date_action') : $action->date_action?->format('Y-m-d') }}">
++                    </div>
++
++                    <div class="mb-3">
++                        <label class="form-label fw-semibold small">الهيكل</label>
++                        <select name="id_structure" class="form-select">
++                            <option value="">— بدون —</option>
++                            @foreach($structuresAction as $structure)
++                                <option value="{{ $structure->id }}"
++                                    @selected((int) ($reouvrir ? old('id_structure') : $action->id_structure) === $structure->id)>
++                                    {{ $structure->nom }}
++                                </option>
++                            @endforeach
++                        </select>
++                    </div>
++
++                    <div class="mb-0">
++                        <label class="form-label fw-semibold small">ملاحظات</label>
++                        <textarea name="commentaire" class="form-control" rows="4"
++                                  maxlength="7000">{{ $reouvrir ? old('commentaire') : $action->commentaire }}</textarea>
++                    </div>
++                </div>
++
++                <div class="modal-footer">
++                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
++                    <button type="submit" class="btn btn-primary btn-sm">
++                        <i class="bi bi-check-lg ms-1"></i>حفظ
++                    </button>
++                </div>
++            </form>
++        </div>
++    </div>
++@endforeach
++<script>
++    document.addEventListener('DOMContentLoaded', function () {
++        const m = document.querySelector('.modal[data-reopen="1"]');
++        if (m) {
++            const tab = document.querySelector('[data-bs-target="#tab-suivi"]');
++            if (tab) new bootstrap.Tab(tab).show();
++            new bootstrap.Modal(m).show();
++        }
++    });
++</script>
++@endpush
++@push('scripts')
+ <script>
+ (function () {
+ 
+-- 
+2.43.0
+
