@@ -24,13 +24,13 @@ use RuntimeException;
  *   | نوع المدعى عليه | المدعى عليه | المدعي | شكاية عدد | السنة
  *   | nom_tribunal_corrigé | nom_province_corrigé | nom_commune
  *
- * Obligatoires : السنة، المدعى عليه (ou المدعي) pour déterminer le réclamant.
+ * Obligatoires : السنة et au moins une des deux parties (المدعي / المدعى عليه).
  * Facultatives : tribunal, نوعية الملف (laissés vides si non reconnus), الحكم, تاريخ الحكم.
  *
  * Correspondances :
- *   المدعى عليه      → réclamant (convention de l'application), type = « نوع المدعى عليه »
- *                      (défaut : « آخر »)
- *   المدعي           → demandeur (partie institution)
+ *   المدعي           → المشتكي (id_partie_reclamant) = demandeur (en général la partie institution)
+ *   المدعى عليه      → المشتكى عليه (id_partie_contre) = défendeur ; sa فئة (categorie_parties)
+ *                      = « نوع المدعى عليه » (défaut : « آخر »), posée sur la partie si elle n'en a pas
  *   ملاحظات          → détails de la réclamation
  *   نوع الإجراء      → action de la réclamation (رد / إحالة)
  *   إحالة الى        → structure concernée par l'action (id_structure)
@@ -101,11 +101,9 @@ class ImportReclamationsExcel extends Command
         $numeroSaisi = $this->vide($row['شكاية عدد'] ?? '');
         $numeroSaisi = $numeroSaisi ? mb_substr(trim(preg_replace('/\s+/u', '', $numeroSaisi)), 0, 50) : null;
 
-        // Convention de l'application : le réclamant est le المدعى عليه
-        // (la partie institution étant المدعي).
-        $nomReclamant = $this->vide($row['المدعى عليه'] ?? '') ?? $this->vide($row['المدعي'] ?? '');
-        if (! $nomReclamant) {
-            throw new RuntimeException('Aucune partie (المدعي / المدعى عليه) : réclamant impossible à déterminer');
+        // Nouvelle conception : المشتكي = المدعي, المشتكى عليه = المدعى عليه (table parties).
+        if (! $demandeur && ! $defendeur) {
+            throw new RuntimeException('Aucune partie (المدعي / المدعى عليه) : réclamation impossible à rattacher');
         }
 
         $objet = mb_substr($this->vide($row['موضوع النزاع'] ?? '') ?? 'شكاية', 0, 255);
@@ -128,27 +126,25 @@ class ImportReclamationsExcel extends Command
             return ['ignore', 'Déjà importée (même objet, date, tribunal, parties et jugement)'];
         }
 
-        // Type de réclamant : colonne « نوع المدعى عليه » (جمعية, مرفق عمومي…), sinon « آخر ».
-        $libelleTypeReclamant = $row['نوع المدعى عليه'] ?? '';
-        $typeReclamant = $this->trouverParLibelle($this->typesReclamant, 'categorie_partie', $libelleTypeReclamant);
-        if (! $typeReclamant && $libelleTypeReclamant !== '') {
-            $messages[] = "Type de réclamant inconnu : « {$libelleTypeReclamant} » (« آخر » utilisé)";
+        // فئة الطرف du المشتكى عليه : colonne « نوع المدعى عليه » (جمعية, مرفق عمومي…), sinon « آخر ».
+        $libelleCategorie = $row['نوع المدعى عليه'] ?? '';
+        $categorie = $this->trouverParLibelle($this->typesReclamant, 'categorie_partie', $libelleCategorie);
+        if (! $categorie && $libelleCategorie !== '') {
+            $messages[] = "Catégorie inconnue : « {$libelleCategorie} » (« آخر » utilisée)";
         }
-        $typeReclamant ??= $this->typesReclamant->firstWhere('categorie_partie', 'آخر')
-            ?? throw new RuntimeException("Type de réclamant « آخر » introuvable");
+        $categorie ??= $this->typesReclamant->firstWhere('categorie_partie', 'آخر')
+            ?? throw new RuntimeException("Catégorie « آخر » introuvable");
 
         $typeReclamation = TypeReclamation::idJudiciaire();
         $statut = StatutReclamation::where('statut_reclamation', 'قيد المعالجة')->value('id')
             ?? throw new RuntimeException("Statut de réclamation « قيد المعالجة » introuvable");
 
-        // المشتكي = la partie qui n'est pas l'institution (convention : المدعى عليه), الطرف الآخر = l'autre
-        $partieReclamant = ($defendeur && ! $defendeur->est_entraide) ? $defendeur
-            : (($demandeur && ! $demandeur->est_entraide) ? $demandeur : ($defendeur ?? $demandeur));
-        $partieContre = ($partieReclamant && $demandeur && $partieReclamant->id === $demandeur->id) ? $defendeur : $demandeur;
+        $partieReclamant = $demandeur;   // المشتكي = المدعي
+        $partieContre    = $defendeur;   // المشتكى عليه = المدعى عليه
 
-        // La catégorie (نوع المشتكي) est un attribut de la partie : renseignée seulement si elle ne l'est pas encore
-        if ($partieReclamant && ! $partieReclamant->id_categorie_partie) {
-            $partieReclamant->update(['id_categorie_partie' => $typeReclamant->id]);
+        // La فئة est un attribut de la partie : posée sur le المشتكى عليه seulement si elle n'est pas encore renseignée
+        if ($partieContre && ! $partieContre->id_categorie_partie) {
+            $partieContre->update(['id_categorie_partie' => $categorie->id]);
         }
 
         $degre = $tribunal?->id_degre ?? DegreeJuridiction::premierDegre()?->id;
