@@ -1676,13 +1676,15 @@ class CommuneSeeder extends Seeder
             }
         }
 
-        foreach (array_chunk($rows, 200) as $chunk) {
-            DB::table('communes')->upsert(
-                $chunk,
-                ['commune', 'id_province'],
-                ['updated_at']
-            );
+        // Pas d'index unique sur communes : upsert() créerait des doublons à chaque exécution.
+        $existantes = DB::table('communes')->select('commune', 'id_province')->get()
+            ->mapWithKeys(fn ($c) => [$c->id_province . '|' . $c->commune => true]);
+
+        $nouvelles = array_values(array_filter($rows, fn ($r) => ! isset($existantes[$r['id_province'] . '|' . $r['commune']])));
+        foreach (array_chunk($nouvelles, 200) as $chunk) {
+            DB::table('communes')->insert($chunk);
         }
+        $rows = $nouvelles;
 
         $this->command->info(count($rows) . ' communes insérées.');
     }

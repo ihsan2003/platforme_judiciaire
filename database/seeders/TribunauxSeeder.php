@@ -254,11 +254,12 @@ class TribunauxSeeder extends Seeder
         })->toArray();
 
         // Insertion ou mise à jour par lots
-        foreach (array_chunk($data, 50) as $chunk) {
-            DB::table('tribunaux')->upsert(
-                $chunk,
-                ['nom_tribunal'],
-                ['id_type_tribunal', 'id_degre', 'id_province']
+        // Pas d'index unique sur tribunaux : upsert() créerait des doublons à chaque exécution.
+        foreach ($data as $row) {
+            $cles = ['nom_tribunal' => $row['nom_tribunal']];
+            DB::table('tribunaux')->updateOrInsert(
+                $cles,
+                array_intersect_key($row, array_flip(['id_type_tribunal', 'id_degre', 'id_province', 'created_at', 'updated_at']))
             );
         }
 

@@ -10,6 +10,12 @@ class JugeSeeder extends Seeder
 {
     public function run(): void
     {
+        // Données de démonstration (noms aléatoires) : jamais sur une base qui contient déjà des juges.
+        if (Juge::exists()) {
+            $this->command?->warn('Juges déjà présents : JugeSeeder ignoré.');
+            return;
+        }
+
         $noms = [
             'محمد العلوي',
             'أحمد بنعلي',

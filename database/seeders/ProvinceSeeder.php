@@ -174,11 +174,11 @@ class ProvinceSeeder extends Seeder
             }
         }
 
-        foreach (array_chunk($rows, 50) as $chunk) {
-            DB::table('provinces')->upsert(
-                $chunk,
-                ['province', 'id_region'],
-                ['updated_at']
+        // Pas d'index unique sur provinces : upsert() créerait des doublons à chaque exécution.
+        foreach ($rows as $row) {
+            DB::table('provinces')->updateOrInsert(
+                ['province' => $row['province'], 'id_region' => $row['id_region']],
+                ['updated_at' => $row['updated_at']] + ['created_at' => $row['created_at']]
             );
         }
 
