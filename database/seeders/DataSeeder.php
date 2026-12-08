@@ -76,12 +76,11 @@ class DataSeeder extends Seeder
         ];
 
         foreach ($typesAffaire as $type) {
-            DB::table('type_affaires')->updateOrInsert([
-                'affaire' => $type['affaire'],
-                'code' => $type['code'],
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            // Clé = affaire seulement (created_at dans la clé empêchait toute correspondance → doublons)
+            DB::table('type_affaires')->updateOrInsert(
+                ['affaire' => $type['affaire']],
+                ['code' => $type['code'], 'updated_at' => now()]
+            );
         }
 
         // حالات الملف
