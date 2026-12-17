@@ -26,6 +26,8 @@
         .input-wrap input { padding-top: .5rem; padding-bottom: .5rem; }
         .btn-submit { padding: .65rem; margin-top: .6rem; }
         .form-footer { margin-top: .8rem; }
+        .panel-right { position: relative; }
+        .logout-corner { position: absolute; top: 1rem; left: 1.25rem; margin: 0; }
         .welcome{margin-bottom:.6rem;text-align:center}
         .welcome h2{font-size:1.15rem;font-weight:700;margin:0 0 .25rem;color:#1b2a41}
         .welcome p{font-size:.78rem;color:#6b7785;margin:0;line-height:1.7}
@@ -66,6 +68,11 @@
     </div>
 
     <div class="panel-right">
+        <form method="POST" action="{{ route('logout') }}" class="logout-corner">
+            @csrf
+            <button type="submit" class="btn-logout"><i class="bi bi-box-arrow-right"></i>تسجيل الخروج</button>
+        </form>
+
         <div class="form-card">
 
             <div class="top-logo">
@@ -126,10 +133,6 @@
                 — جميع الحقوق محفوظة
             </div>
 
-            <form method="POST" action="{{ route('logout') }}" style="margin-top:.6rem;text-align:left">
-                @csrf
-                <button type="submit" class="btn-logout"><i class="bi bi-box-arrow-right"></i>تسجيل الخروج</button>
-            </form>
         </div>
     </div>
 </div>
