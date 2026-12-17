@@ -120,15 +120,16 @@
                 </button>
             </form>
 
-            <form method="POST" action="{{ route('logout') }}" class="text-center" style="margin-top:.7rem">
-                @csrf
-                <button type="submit" class="btn-logout"><i class="bi bi-box-arrow-right"></i>تسجيل الخروج</button>
-            </form>
 
             <div class="form-footer">
                 <strong> التعاون الوطني © {{ date('Y') }}</strong>
                 — جميع الحقوق محفوظة
             </div>
+
+            <form method="POST" action="{{ route('logout') }}" style="margin-top:.6rem;text-align:left">
+                @csrf
+                <button type="submit" class="btn-logout"><i class="bi bi-box-arrow-right"></i>تسجيل الخروج</button>
+            </form>
         </div>
     </div>
 </div>
