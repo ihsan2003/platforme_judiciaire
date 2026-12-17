@@ -12,16 +12,28 @@
 
     @vite('resources/css/login.css')
     <style>
-        .welcome{margin-bottom:1rem;text-align:center}
+        /* Page compacte : tout tient dans l'écran à 100 %, et défilement possible si l'écran est vraiment petit */
+        html, body { overflow: auto; height: auto; }
+        .page { height: auto; min-height: 100vh; }
+        .panel-right { padding: 1rem 1.5rem; }
+        .form-card { max-width: 440px; }
+        .top-logo { margin-bottom: .5rem; }
+        .top-logo img { height: 64px; }
+        .field { margin-bottom: .7rem; }
+        .field label { margin-bottom: .25rem; }
+        .input-wrap input { padding-top: .5rem; padding-bottom: .5rem; }
+        .btn-submit { padding: .65rem; margin-top: .6rem; }
+        .form-footer { margin-top: .8rem; }
+        .welcome{margin-bottom:.6rem;text-align:center}
         .welcome h2{font-size:1.15rem;font-weight:700;margin:0 0 .25rem;color:#1b2a41}
-        .welcome p{font-size:.82rem;color:#6b7785;margin:0;line-height:1.7}
-        .steps{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:0 0 1.2rem;font-size:.72rem}
+        .welcome p{font-size:.78rem;color:#6b7785;margin:0;line-height:1.7}
+        .steps{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:0 0 .8rem;font-size:.7rem}
         .step{display:flex;flex-direction:column;align-items:center;gap:.25rem;color:#9aa5b1;min-width:84px;text-align:center}
-        .step b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+        .step b{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;
                 background:#e5e9ee;color:#7b8794;font-size:.8rem}
         .step.done{color:#198754}.step.done b{background:#198754;color:#fff}
         .step.active{color:#1b2a41;font-weight:700}.step.active b{background:#c9a24d;color:#fff;box-shadow:0 0 0 4px rgba(201,162,77,.25)}
-        .step-line{flex:0 0 28px;height:2px;background:#e5e9ee;margin-bottom:1.1rem}
+        .step-line{flex:0 0 28px;height:2px;background:#e5e9ee;margin-bottom:1rem}
         .step-line.done{background:#198754}
         .brand-tips{list-style:none;padding:0;margin:1.2rem 0 0;text-align:right;font-size:.85rem;line-height:2;color:rgba(255,255,255,.85)}
         .brand-tips li i{color:#c9a24d;margin-inline-end:.5rem}
@@ -60,7 +72,7 @@
 
             <div class="welcome">
                 <h2>مرحباً {{ auth()->user()->name }}</h2>
-                <p>هذه أول زيارة لك. لحماية حسابك، اختر كلمة مرور خاصة بك تعوّض كلمة المرور المؤقتة التي سلّمها لك المسؤول.</p>
+                <p>هذه أول زيارة لك : اختر كلمة مرور خاصة بك تعوّض كلمة المرور المؤقتة.</p>
             </div>
 
             <div class="steps" aria-label="مراحل التفعيل">
@@ -106,7 +118,7 @@
                 </button>
             </form>
 
-            <form method="POST" action="{{ route('logout') }}" class="text-center mt-3">
+            <form method="POST" action="{{ route('logout') }}" class="text-center mt-1">
                 @csrf
                 <button type="submit" class="btn btn-link btn-sm text-muted">تسجيل الخروج</button>
             </form>

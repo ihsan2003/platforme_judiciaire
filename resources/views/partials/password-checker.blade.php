@@ -9,16 +9,16 @@
 <style>
     /* Un seul bouton « afficher/masquer » : on masque celui du navigateur (Edge/IE) */
     input[type=password]::-ms-reveal, input[type=password]::-ms-clear { display: none !important; }
-    .pwc{margin-top:.6rem;font-family:inherit;font-size:.8rem}
+    .pwc{margin-top:.4rem;font-family:inherit;font-size:.8rem}
     .pwc-bars{display:flex;gap:4px;margin-bottom:.35rem}
     .pwc-bars i{flex:1;height:5px;border-radius:3px;background:#e2e8f0;transition:background .2s}
-    .pwc-label{font-weight:600;font-size:.78rem;margin-bottom:.4rem;color:#94a3b8}
-    .pwc-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.15rem .75rem}
+    .pwc-label{font-weight:600;font-size:.76rem;margin-bottom:.25rem;color:#94a3b8}
+    .pwc-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.05rem .75rem;font-size:.76rem}
     .pwc-list li{color:#94a3b8;transition:color .2s;white-space:nowrap}
     .pwc-list li i{margin-inline-end:.35rem}
     .pwc-list li.ok{color:#198754}
     .pwc-match{margin-top:.35rem;font-size:.78rem;min-height:1.1rem}
-    .pwc-tools{margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap}
+    .pwc-tools{margin-top:.35rem;display:flex;gap:.5rem;flex-wrap:wrap}
     .pwc-tools button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:.2rem .6rem;font-size:.75rem;color:#475569;cursor:pointer}
     .pwc-tools button:hover{background:#f1f5f9}
     @media (max-width:420px){.pwc-list{grid-template-columns:1fr}}
