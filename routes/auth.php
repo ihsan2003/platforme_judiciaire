@@ -60,6 +60,12 @@ Route::middleware('auth')->group(function () {
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 
+    // Changement obligatoire du mot de passe temporaire (première connexion)
+    Route::get('change-password', [\App\Http\Controllers\Auth\ForcedPasswordController::class, 'edit'])
+        ->name('password.force');
+    Route::put('change-password', [\App\Http\Controllers\Auth\ForcedPasswordController::class, 'update'])
+        ->name('password.force.update');
+
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });

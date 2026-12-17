@@ -39,6 +39,7 @@ class UserController extends Controller
             'name'     => $validated['name'],
             'email'    => $validated['email'],
             'password' => Hash::make($validated['password']),
+            'must_change_password' => true,   // mot de passe temporaire défini par l'administrateur
         ]);
 
         $user->assignRole($validated['role']);
@@ -75,7 +76,7 @@ class UserController extends Controller
             'name'  => $validated['name'],
             'email' => $validated['email'],
             ...(isset($validated['password'])
-                ? ['password' => Hash::make($validated['password'])]
+                ? ['password' => Hash::make($validated['password']), 'must_change_password' => true]
                 : []),
         ]);
 
