@@ -1,7 +1,7 @@
 {{--
     Aide interactive à la saisie d'un mot de passe : règles cochées en direct, jauge de robustesse,
     correspondance avec la confirmation, générateur, bouton d'envoi bloqué tant que tout n'est pas valide.
-    Variables : $optionnel (true = champ facultatif, ex. modification d'un utilisateur), $pwd (id du champ nouveau mot de passe), $confirm (id de la confirmation),
+    Variables : $reglesDans (id d'un conteneur où déplacer la liste des règles, facultatif), $optionnel (true = champ facultatif, ex. modification d'un utilisateur), $pwd (id du champ nouveau mot de passe), $confirm (id de la confirmation),
                 $current (id du mot de passe actuel, facultatif), $email / $nom (facultatifs : interdits dans le mot de passe)
     Les règles doivent rester identiques à App\Rules\StrongPassword.
 --}}
@@ -53,6 +53,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const email = @json(strtolower((string) ($email ?? '')));
     const nom = @json(mb_strtolower((string) ($nom ?? '')));
     if (!racine || !pwd) return;
+
+    // Liste des règles déplacée dans un autre bloc de la page (ex. « نصائح الأمان »)
+    const cibleRegles = @json($reglesDans ?? null);
+    if (cibleRegles) {
+        const cible = document.getElementById(cibleRegles);
+        const liste = racine.querySelector('.pwc-list');
+        if (cible && liste) {
+            liste.style.gridTemplateColumns = '1fr';
+            liste.style.gap = '.45rem';
+            liste.style.fontSize = '.85rem';
+            cible.appendChild(liste);
+        }
+    }
 
     const form = pwd.closest('form');
     const submit = form ? form.querySelector('[type=submit]') : null;

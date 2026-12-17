@@ -332,7 +332,7 @@
                             @error('password', 'updatePassword')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
-                            @include('partials.password-checker', ['pwd' => 'new_password', 'confirm' => 'confirm_password', 'current' => 'current_password', 'email' => auth()->user()->email, 'nom' => auth()->user()->name])
+                            @include('partials.password-checker', ['pwd' => 'new_password', 'confirm' => 'confirm_password', 'current' => 'current_password', 'reglesDans' => 'pwc-regles-cible', 'email' => auth()->user()->email, 'nom' => auth()->user()->name])
                         </div>
 
                         <div class="col-12">
@@ -372,17 +372,11 @@
                 <div class="card border-0 shadow-sm">
                     <div class="card-header bg-white py-3">
                         <h6 class="mb-0 fw-semibold">
-                            <i class="bi bi-shield-check me-2 text-success"></i>نصائح الأمان
+                            <i class="bi bi-shield-check me-2 text-success"></i>شروط كلمة المرور
                         </h6>
                     </div>
                     <div class="card-body small">
-                        <ul class="ps-3 mb-0" style="line-height:2">
-                            <li>استخدم على الأقل <strong>10 أحرف</strong></li>
-                            <li>امزج بين <strong>الأحرف الكبيرة والصغيرة</strong></li>
-                            <li>أضف <strong>أرقامًا ورموزًا</strong> ولا تستعمل مسافات</li>
-                            <li>لا تستخدم اسمك أو تاريخ ميلادك</li>
-                            <li>لا تعِد استخدام كلمات مرور قديمة</li>
-                        </ul>
+                        <div id="pwc-regles-cible"></div>
                     </div>
                 </div>
             </div>
