@@ -17,8 +17,10 @@
         .page { height: auto; min-height: 100vh; }
         .panel-right { padding: 1rem 1.5rem; }
         .form-card { max-width: 440px; }
-        .top-logo { margin-bottom: .5rem; }
-        .top-logo img { height: 64px; }
+        .top-logo { margin-bottom: .8rem; }   /* logo à sa taille normale (140 px) ; seule la marge est réduite */
+        .btn-logout{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem 1.1rem;border:1.5px solid #dde3eb;border-radius:999px;
+                    background:#fff;color:#6b7785;font-family:'Cairo',sans-serif;font-size:.8rem;font-weight:600;cursor:pointer;transition:.2s}
+        .btn-logout:hover{border-color:#c0392b;color:#c0392b;background:rgba(192,57,43,.06)}
         .field { margin-bottom: .7rem; }
         .field label { margin-bottom: .25rem; }
         .input-wrap input { padding-top: .5rem; padding-bottom: .5rem; }
@@ -118,9 +120,9 @@
                 </button>
             </form>
 
-            <form method="POST" action="{{ route('logout') }}" class="text-center mt-1">
+            <form method="POST" action="{{ route('logout') }}" class="text-center" style="margin-top:.7rem">
                 @csrf
-                <button type="submit" class="btn btn-link btn-sm text-muted">تسجيل الخروج</button>
+                <button type="submit" class="btn-logout"><i class="bi bi-box-arrow-right"></i>تسجيل الخروج</button>
             </form>
 
             <div class="form-footer">
