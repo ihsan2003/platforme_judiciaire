@@ -56,9 +56,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Liste des règles déplacée dans un autre bloc de la page (ex. « نصائح الأمان »)
     const cibleRegles = @json($reglesDans ?? null);
+    const liste = racine.querySelector('.pwc-list');   // référence gardée : la liste peut quitter le conteneur
     if (cibleRegles) {
         const cible = document.getElementById(cibleRegles);
-        const liste = racine.querySelector('.pwc-list');
         if (cible && liste) {
             liste.style.gridTemplateColumns = '1fr';
             liste.style.gap = '.45rem';
@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function maj() {
         const v = pwd.value;
         const r = evaluer(v);
-        racine.querySelectorAll('[data-rule]').forEach(li => {
+        liste.querySelectorAll('[data-rule]').forEach(li => {
             const ok = !!r[li.dataset.rule];
             li.classList.toggle('ok', ok);
             li.querySelector('i').className = ok ? 'bi bi-check-circle-fill' : 'bi bi-circle';
