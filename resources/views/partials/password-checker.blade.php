@@ -7,6 +7,8 @@
 --}}
 @php $uid = 'pwc-' . $pwd; @endphp
 <style>
+    /* Un seul bouton « afficher/masquer » : on masque celui du navigateur (Edge/IE) */
+    input[type=password]::-ms-reveal, input[type=password]::-ms-clear { display: none !important; }
     .pwc{margin-top:.6rem;font-family:inherit;font-size:.8rem}
     .pwc-bars{display:flex;gap:4px;margin-bottom:.35rem}
     .pwc-bars i{flex:1;height:5px;border-radius:3px;background:#e2e8f0;transition:background .2s}
@@ -44,6 +46,16 @@
 </div>
 
 <script>
+// Bouton œil (utilisé par onclick="togglePwd('id', this)")
+window.togglePwd = window.togglePwd || function (id, btn) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    const montrer = input.type === 'password';
+    input.type = montrer ? 'text' : 'password';
+    const icone = btn && btn.querySelector('i');
+    if (icone) icone.className = montrer ? 'bi bi-eye-slash' : 'bi bi-eye';
+};
+
 document.addEventListener('DOMContentLoaded', function () {
     const racine = document.getElementById(@json($uid));
     const pwd = document.getElementById(@json($pwd));
@@ -158,6 +170,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const mdp = generer();
         pwd.value = mdp; if (conf) conf.value = mdp;
         pwd.type = 'text'; if (conf) conf.type = 'text';      // visible pour pouvoir la noter
+        document.querySelectorAll('button[onclick*="togglePwd"] i, .toggle-password i').forEach(i => {
+            if (i.closest('.input-group, .input-wrap') && [pwd, conf].includes(i.closest('.input-group, .input-wrap').querySelector('input'))) i.className = 'bi bi-eye-slash';
+        });
         btnCopier.style.display = '';
         maj();
     });

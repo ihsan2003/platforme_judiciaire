@@ -132,7 +132,9 @@
                                    id="password"
                                    class="form-control @error('password') is-invalid @enderror"
                                    placeholder="10 أحرف على الأقل">
-
+                            <button class="btn btn-outline-secondary" type="button" tabindex="-1" onclick="togglePwd('password', this)">
+                                <i class="bi bi-eye"></i>
+                            </button>
                         </div>
 
                         @error('password')
@@ -154,6 +156,9 @@
                                    id="password_confirmation"
                                    class="form-control"
                                    placeholder="أعد كتابة كلمة المرور">
+                            <button class="btn btn-outline-secondary" type="button" tabindex="-1" onclick="togglePwd('password_confirmation', this)">
+                                <i class="bi bi-eye"></i>
+                            </button>
                         </div>
                     </div>
 

@@ -53,10 +53,14 @@
                 ] as [$nom, $libelle, $auto])
                     <div class="field">
                         <label for="{{ $nom }}">{{ $libelle }}</label>
-                        <div class="input-wrap">
+                        <div class="input-wrap has-toggle">
                             <input id="{{ $nom }}" type="password" name="{{ $nom }}" autocomplete="{{ $auto }}"
                                    required @if($loop->first) autofocus @endif>
                             <i class="bi bi-lock"></i>
+                            <button type="button" class="toggle-password" tabindex="-1"
+                                    aria-label="إظهار/إخفاء كلمة المرور" onclick="togglePwd('{{ $nom }}', this)">
+                                <i class="bi bi-eye"></i>
+                            </button>
                         </div>
                         @error($nom)
                             <p class="field-error">{{ $message }}</p>
