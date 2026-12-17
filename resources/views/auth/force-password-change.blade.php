@@ -11,6 +11,21 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
 
     @vite('resources/css/login.css')
+    <style>
+        .welcome{margin-bottom:1rem;text-align:center}
+        .welcome h2{font-size:1.15rem;font-weight:700;margin:0 0 .25rem;color:#1b2a41}
+        .welcome p{font-size:.82rem;color:#6b7785;margin:0;line-height:1.7}
+        .steps{display:flex;align-items:center;justify-content:center;gap:.4rem;margin:0 0 1.2rem;font-size:.72rem}
+        .step{display:flex;flex-direction:column;align-items:center;gap:.25rem;color:#9aa5b1;min-width:84px;text-align:center}
+        .step b{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+                background:#e5e9ee;color:#7b8794;font-size:.8rem}
+        .step.done{color:#198754}.step.done b{background:#198754;color:#fff}
+        .step.active{color:#1b2a41;font-weight:700}.step.active b{background:#c9a24d;color:#fff;box-shadow:0 0 0 4px rgba(201,162,77,.25)}
+        .step-line{flex:0 0 28px;height:2px;background:#e5e9ee;margin-bottom:1.1rem}
+        .step-line.done{background:#198754}
+        .brand-tips{list-style:none;padding:0;margin:1.2rem 0 0;text-align:right;font-size:.85rem;line-height:2;color:rgba(255,255,255,.85)}
+        .brand-tips li i{color:#c9a24d;margin-inline-end:.5rem}
+    </style>
 </head>
 <body>
 <div class="page">
@@ -27,6 +42,12 @@
             <p class="brand-quote">
                 « لأسباب أمنية، يجب تغيير كلمة المرور المؤقتة قبل متابعة استعمال المنصة. »
             </p>
+            <ul class="brand-tips">
+                <li><i class="bi bi-person-lock"></i>كلمة المرور شخصية، لا تشاركها مع أي أحد</li>
+                <li><i class="bi bi-eye-slash"></i>لا تدوّنها في مكان ظاهر</li>
+                <li><i class="bi bi-arrow-repeat"></i>لا تستعمل كلمة مرور سبق استعمالها في موقع آخر</li>
+                <li><i class="bi bi-magic"></i>يمكنك اقتراح كلمة مرور قوية بنقرة واحدة</li>
+            </ul>
         </div>
     </div>
 
@@ -37,9 +58,17 @@
                 <img src="{{ asset('images/logo.png') }}" alt="الشعار">
             </div>
 
-            <div class="alert-session">
-                <i class="bi bi-info-circle"></i>
-                هذه أول زيارة لك : يرجى اختيار كلمة مرور جديدة، ثم ستتم إعادة توجيهك لتسجيل الدخول من جديد.
+            <div class="welcome">
+                <h2>مرحباً {{ auth()->user()->name }}</h2>
+                <p>هذه أول زيارة لك. لحماية حسابك، اختر كلمة مرور خاصة بك تعوّض كلمة المرور المؤقتة التي سلّمها لك المسؤول.</p>
+            </div>
+
+            <div class="steps" aria-label="مراحل التفعيل">
+                <div class="step done"><b><i class="bi bi-check-lg"></i></b>تسجيل الدخول</div>
+                <div class="step-line done"></div>
+                <div class="step active"><b>2</b>كلمة مرور جديدة</div>
+                <div class="step-line"></div>
+                <div class="step"><b>3</b>إعادة الدخول</div>
             </div>
 
             <form method="POST" action="{{ route('password.force.update') }}">
@@ -47,7 +76,7 @@
                 @method('PUT')
 
                 @foreach([
-                    ['current_password', 'كلمة المرور الحالية (المؤقتة)', 'current-password'],
+                    ['current_password', 'كلمة المرور المؤقتة', 'current-password'],
                     ['password', 'كلمة المرور الجديدة', 'new-password'],
                     ['password_confirmation', 'تأكيد كلمة المرور الجديدة', 'new-password'],
                 ] as [$nom, $libelle, $auto])
