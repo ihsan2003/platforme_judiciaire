@@ -61,6 +61,9 @@
                         @error($nom)
                             <p class="field-error">{{ $message }}</p>
                         @enderror
+                        @if($nom === 'password')
+                            @include('partials.password-checker', ['pwd' => 'password', 'confirm' => 'password_confirmation', 'current' => 'current_password', 'email' => auth()->user()->email, 'nom' => auth()->user()->name])
+                        @endif
                     </div>
                 @endforeach
 

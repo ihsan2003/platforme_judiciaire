@@ -7,7 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
+use App\Rules\StrongPassword;
 
 class PasswordController extends Controller
 {
@@ -18,7 +18,13 @@ class PasswordController extends Controller
     {
         $validated = $request->validateWithBag('updatePassword', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', 'confirmed', 'different:current_password', new StrongPassword($request->user()->email, $request->user()->name)],
+        ], [
+            'current_password.required'         => 'كلمة المرور الحالية مطلوبة.',
+            'current_password.current_password' => 'كلمة المرور الحالية غير صحيحة.',
+            'password.required'                 => 'كلمة المرور الجديدة مطلوبة.',
+            'password.confirmed'                => 'تأكيد كلمة المرور غير متطابق.',
+            'password.different'                => 'يجب أن تختلف كلمة المرور الجديدة عن الحالية.',
         ]);
 
         $request->user()->forceFill([

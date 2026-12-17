@@ -115,24 +115,14 @@
                                    name="password"
                                    id="password"
                                    class="form-control @error('password') is-invalid @enderror"
-                                   placeholder="8 أحرف على الأقل"
-                                   required
-                                   oninput="checkStrength(this.value)">
+                                   placeholder="10 أحرف على الأقل"
+                                   required>
                         </div>
 
                         @error('password')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
-
-                        {{-- قوة كلمة المرور --}}
-                        <div class="mt-2" id="strength-wrap" style="display:none">
-                            <div class="d-flex gap-1 mb-1">
-                                @for($i = 1; $i <= 4; $i++)
-                                    <div class="flex-fill" style="height:4px;border-radius:2px;background:#e2e8f0" id="bar{{ $i }}"></div>
-                                @endfor
-                            </div>
-                            <div class="small" id="strength-label" style="font-size:.75rem;color:#94a3b8"></div>
-                        </div>
+                        @include('partials.password-checker', ['pwd' => 'password', 'confirm' => 'password_confirmation', 'optionnel' => false, 'email' => old('email'), 'nom' => old('name')])
                     </div>
 
                     <div class="col-md-6">

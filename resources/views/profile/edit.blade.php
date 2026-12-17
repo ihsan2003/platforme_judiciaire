@@ -323,8 +323,7 @@
                                        name="password"
                                        id="new_password"
                                        class="form-control @error('password', 'updatePassword') is-invalid @enderror"
-                                       autocomplete="new-password"
-                                       oninput="checkStrength(this.value)">
+                                       autocomplete="new-password">
                                 <button class="btn btn-outline-secondary" type="button"
                                         onclick="togglePwd('new_password', this)">
                                     <i class="bi bi-eye"></i>
@@ -333,10 +332,7 @@
                             @error('password', 'updatePassword')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
-
-                            <div class="mt-2" id="strength-wrap" style="display:none">
-                                <div class="small" id="strength-label" style="color:#94a3b8;font-size:.75rem"></div>
-                            </div>
+                            @include('partials.password-checker', ['pwd' => 'new_password', 'confirm' => 'confirm_password', 'current' => 'current_password', 'email' => auth()->user()->email, 'nom' => auth()->user()->name])
                         </div>
 
                         <div class="col-12">
@@ -381,9 +377,9 @@
                     </div>
                     <div class="card-body small">
                         <ul class="ps-3 mb-0" style="line-height:2">
-                            <li>استخدم على الأقل <strong>8 أحرف</strong></li>
+                            <li>استخدم على الأقل <strong>10 أحرف</strong></li>
                             <li>امزج بين <strong>الأحرف الكبيرة والصغيرة</strong></li>
-                            <li>أضف <strong>أرقامًا ورموزًا</strong></li>
+                            <li>أضف <strong>أرقامًا ورموزًا</strong> ولا تستعمل مسافات</li>
                             <li>لا تستخدم اسمك أو تاريخ ميلادك</li>
                             <li>لا تعِد استخدام كلمات مرور قديمة</li>
                         </ul>

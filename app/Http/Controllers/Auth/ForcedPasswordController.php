@@ -7,7 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
+use App\Rules\StrongPassword;
 use Illuminate\View\View;
 
 /** Changement obligatoire du mot de passe à la première connexion. */
@@ -28,7 +28,7 @@ class ForcedPasswordController extends Controller
 
         $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password'         => ['required', 'confirmed', 'different:current_password', Password::defaults()],
+            'password'         => ['required', 'confirmed', 'different:current_password', new StrongPassword($user->email, $user->name)],
         ], [
             'current_password.required'         => 'كلمة المرور الحالية مطلوبة.',
             'current_password.current_password' => 'كلمة المرور الحالية غير صحيحة.',
