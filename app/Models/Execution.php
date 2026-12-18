@@ -66,6 +66,7 @@ class Execution extends Model
                 'statut_execution', 
                 'date_execution', 
                 'responsable_id', 
+                'observations', 
             ]) 
             ->logOnlyDirty() 
             ->dontSubmitEmptyLogs()

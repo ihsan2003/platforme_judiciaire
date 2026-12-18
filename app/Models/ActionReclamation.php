@@ -5,10 +5,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class ActionReclamation extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
 
     protected $table = 'action_reclamations';
     
@@ -49,5 +51,21 @@ class ActionReclamation extends Model
     public function documents()
     {
         return $this->hasMany(Document::class, 'id_action');
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly([
+                'id_reclamation',
+                'id_type_action',
+                'statut_action',
+                'date_action',
+                'id_structure',
+                'commentaire',
+            ])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('action_reclamations');
     }
 }

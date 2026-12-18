@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class DossierPartieAvocat extends Model
 {
+    use LogsActivity;
+
     protected $table = 'dossier_partie_avocats';
 
     protected $fillable = [
@@ -35,5 +39,20 @@ class DossierPartieAvocat extends Model
     public function degre()
     {
         return $this->belongsTo(DegreeJuridiction::class, 'id_degre');
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly([
+                'id_dossier_partie',
+                'id_avocat',
+                'id_degre',
+                'date_debut',
+                'date_fin',
+            ])
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs()
+            ->useLogName('dossier_partie_avocats');
     }
 }
