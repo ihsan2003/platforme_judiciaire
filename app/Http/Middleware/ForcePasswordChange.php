@@ -16,7 +16,7 @@ class ForcePasswordChange
     {
         $user = $request->user();
 
-        if ($user && $user->must_change_password
+        if ($user && $user->doitChangerMotDePasse()
             && ! $request->routeIs('password.force', 'password.force.update', 'logout')) {
             return redirect()->route('password.force');
         }

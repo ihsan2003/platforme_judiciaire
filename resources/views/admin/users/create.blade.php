@@ -115,7 +115,7 @@
                                    name="password"
                                    id="password"
                                    class="form-control @error('password') is-invalid @enderror"
-                                   placeholder="10 أحرف على الأقل"
+                                   placeholder="12 حرفاً على الأقل"
                                    required>
                             <button class="btn btn-outline-secondary" type="button" tabindex="-1" onclick="togglePwd('password', this)">
                                 <i class="bi bi-eye"></i>

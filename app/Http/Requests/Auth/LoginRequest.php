@@ -5,12 +5,16 @@ namespace App\Http\Requests\Auth;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    private const MAX_TENTATIVES = 5;
+    private const DUREE_VERROUILLAGE = 900;   // 15 minutes
+
     /**
      * التحقق من صلاحية تنفيذ الطلب.
      */
@@ -66,7 +70,13 @@ class LoginRequest extends FormRequest
             $this->only('email', 'password'),
             $this->boolean('remember')
         )) {
-            RateLimiter::hit($this->throttleKey());
+            // 5 échecs dans la fenêtre de 15 min → compte verrouillé 15 min à partir du 5e échec
+            RateLimiter::hit($this->throttleKey(), self::DUREE_VERROUILLAGE);
+            if (RateLimiter::attempts($this->throttleKey()) >= self::MAX_TENTATIVES) {
+                RateLimiter::clear($this->throttleKey());
+                Cache::put($this->lockKey(), now()->addSeconds(self::DUREE_VERROUILLAGE)->timestamp, self::DUREE_VERROUILLAGE);
+                $this->ensureIsNotRateLimited();
+            }
 
             throw ValidationException::withMessages([
                 'email' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
@@ -74,6 +84,7 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+        Cache::forget($this->lockKey());
     }
 
     /**
@@ -83,18 +94,17 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $finVerrouillage = Cache::get($this->lockKey());
+        if (! $finVerrouillage || $finVerrouillage <= now()->timestamp) {
             return;
         }
 
         event(new Lockout($this));
 
-        $seconds = RateLimiter::availableIn($this->throttleKey());
-
-        $minutes = ceil($seconds / 60);
+        $minutes = (int) ceil(($finVerrouillage - now()->timestamp) / 60);
 
         throw ValidationException::withMessages([
-            'email' => "لقد تجاوزت عدد محاولات تسجيل الدخول المسموح بها. يرجى المحاولة بعد {$minutes} دقيقة.",
+            'email' => "تم قفل الحساب مؤقتاً بسبب تجاوز " . self::MAX_TENTATIVES . " محاولات فاشلة. يرجى المحاولة بعد {$minutes} دقيقة.",
         ]);
     }
 
@@ -103,8 +113,12 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(
-            Str::lower($this->string('email')).'|'.$this->ip()
-        );
+        // Par compte (adresse e-mail), indépendamment de l'adresse IP
+        return Str::transliterate(Str::lower($this->string('email')));
+    }
+
+    private function lockKey(): string
+    {
+        return 'login-lock:' . $this->throttleKey();
     }
 }

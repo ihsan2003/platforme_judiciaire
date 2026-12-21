@@ -28,15 +28,16 @@
     <div class="pwc-bars"><i></i><i></i><i></i><i></i></div>
     <div class="pwc-label" data-role="label">أدخل كلمة المرور</div>
     <ul class="pwc-list">
-        <li data-rule="len"><i class="bi bi-circle"></i>10 أحرف على الأقل</li>
+        <li data-rule="len"><i class="bi bi-circle"></i>12 حرفاً على الأقل</li>
         <li data-rule="lower"><i class="bi bi-circle"></i>حرف صغير (a-z)</li>
         <li data-rule="upper"><i class="bi bi-circle"></i>حرف كبير (A-Z)</li>
         <li data-rule="digit"><i class="bi bi-circle"></i>رقم (0-9)</li>
         <li data-rule="symbol"><i class="bi bi-circle"></i>رمز خاص (! @ # $ …)</li>
         <li data-rule="space"><i class="bi bi-circle"></i>بدون مسافات</li>
         <li data-rule="ident"><i class="bi bi-circle"></i>لا تحتوي على اسمك أو بريدك</li>
+        <li data-rule="interdit"><i class="bi bi-circle"></i>لا تحتوي على « Entraide » أو اسم إقليم</li>
         @if(!empty($current))
-            <li data-rule="diff"><i class="bi bi-circle"></i>مختلفة عن الحالية</li>
+            <li data-rule="diff"><i class="bi bi-circle"></i>مختلفة عن آخر كلمة مرور</li>
         @endif
     </ul>
     <div class="pwc-tools">
@@ -61,6 +62,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const pwd = document.getElementById(@json($pwd));
     const conf = document.getElementById(@json($confirm));
     const cur = @json(!empty($current)) ? document.getElementById(@json($current ?? '')) : null;
+    const provinces = @json(\App\Rules\StrongPassword::provinces());
     const optionnel = @json(!empty($optionnel));
     const email = @json(strtolower((string) ($email ?? '')));
     const nom = @json(mb_strtolower((string) ($nom ?? '')));
@@ -99,13 +101,14 @@ document.addEventListener('DOMContentLoaded', function () {
     function evaluer(v) {
         const vl = v.toLowerCase();
         return {
-            len:    v.length >= 10,
+            len:    v.length >= 12,
             lower:  /[a-z]/.test(v),
             upper:  /[A-Z]/.test(v),
             digit:  /\d/.test(v),
             symbol: /[^A-Za-z0-9\s]/.test(v),
             space:  v.length > 0 && !/\s/.test(v),
-            ident:  v.length > 0 && !(local.length >= 3 && vl.includes(local)) && !(nom.trim().length >= 3 && vl.includes(nom.trim())),
+            ident:  v.length > 0 && !(email && vl.includes(email)) && !(local.length >= 3 && vl.includes(local)) && !(nom.trim().length >= 3 && vl.includes(nom.trim())),
+            interdit: v.length > 0 && !vl.includes('entraide') && !provinces.some(p => vl.includes(p)),
             diff:   !cur || (v.length > 0 && v !== cur.value),
         };
     }
@@ -123,15 +126,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const compo = ['lower', 'upper', 'digit', 'symbol'].filter(k => r[k]).length;
         let score = 0;
         if (v.length) {
-            score = Math.min(compo, 3) + (v.length >= 14 && compo === 4 ? 1 : 0);
-            if (v.length < 10) score = Math.min(score, 1);
+            score = Math.min(compo, 3) + (v.length >= 16 && compo === 4 ? 1 : 0);
+            if (v.length < 12) score = Math.min(score, 1);
             score = Math.max(score, 1);
         }
         barres.forEach((b, i) => b.style.background = i < score ? COULEURS[score - 1] : '#e2e8f0');
         label.textContent = v.length ? 'قوة كلمة المرور : ' + NIVEAUX[score - 1] : 'أدخل كلمة المرور';
         label.style.color = v.length ? COULEURS[score - 1] : '#94a3b8';
 
-        const reglesOk = ['len', 'lower', 'upper', 'digit', 'symbol', 'space', 'ident', 'diff'].every(k => r[k]);
+        const reglesOk = ['len', 'lower', 'upper', 'digit', 'symbol', 'space', 'ident', 'interdit', 'diff'].every(k => r[k]);
         let confOk = true;
         if (conf) {
             if (!conf.value) {
@@ -151,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // Générateur : 14 caractères, au moins un de chaque catégorie, tirage cryptographique
+    // Générateur : 16 caractères, au moins un de chaque catégorie, tirage cryptographique
     function aleatoire(n) {
         const a = new Uint32Array(1); let x;
         do { crypto.getRandomValues(a); x = a[0]; } while (x >= Math.floor(4294967296 / n) * n);
@@ -161,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const jeux = ['abcdefghijkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%&*?-_+='];
         const tout = jeux.join('');
         const c = jeux.map(j => j[aleatoire(j.length)]);
-        while (c.length < 14) c.push(tout[aleatoire(tout.length)]);
+        while (c.length < 16) c.push(tout[aleatoire(tout.length)]);
         for (let i = c.length - 1; i > 0; i--) { const j = aleatoire(i + 1); [c[i], c[j]] = [c[j], c[i]]; }
         return c.join('');
     }

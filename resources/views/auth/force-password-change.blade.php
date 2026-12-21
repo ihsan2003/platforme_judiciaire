@@ -81,7 +81,11 @@
 
             <div class="welcome">
                 <h2>مرحباً {{ auth()->user()->name }}</h2>
-                <p>هذه أول زيارة لك : اختر كلمة مرور خاصة بك تعوّض كلمة المرور المؤقتة.</p>
+                @if(!empty($expire))
+                    <p>انتهت صلاحية كلمة مرورك (تجديد إلزامي كل 6 أشهر) : اختر كلمة مرور جديدة للمتابعة.</p>
+                @else
+                    <p>هذه أول زيارة لك : اختر كلمة مرور خاصة بك تعوّض كلمة المرور المؤقتة.</p>
+                @endif
             </div>
 
             <div class="steps" aria-label="مراحل التفعيل">
@@ -97,7 +101,7 @@
                 @method('PUT')
 
                 @foreach([
-                    ['current_password', 'كلمة المرور المؤقتة', 'current-password'],
+                    ['current_password', !empty($expire) ? 'كلمة المرور الحالية' : 'كلمة المرور المؤقتة', 'current-password'],
                     ['password', 'كلمة المرور الجديدة', 'new-password'],
                     ['password_confirmation', 'تأكيد كلمة المرور الجديدة', 'new-password'],
                 ] as [$nom, $libelle, $auto])

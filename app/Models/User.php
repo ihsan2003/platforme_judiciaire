@@ -21,6 +21,7 @@ class User extends Authenticatable
         'email',
         'password',
         'must_change_password',
+        'password_changed_at',
     ];
 
     protected $hidden = [
@@ -32,6 +33,7 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'last_login_at' => 'datetime',
         'must_change_password' => 'boolean',
+        'password_changed_at' => 'datetime',
         'password' => 'hashed',
     ];
 
@@ -46,6 +48,21 @@ class User extends Authenticatable
         ->logOnlyDirty()
         ->useLogName('users');
 
+    }
+
+    /** Durée de validité d'un mot de passe (mois). */
+    public const VALIDITE_MOT_DE_PASSE_MOIS = 6;
+
+    public function motDePasseExpire(): bool
+    {
+        return $this->password_changed_at !== null
+            && $this->password_changed_at->lt(now()->subMonths(self::VALIDITE_MOT_DE_PASSE_MOIS));
+    }
+
+    /** Mot de passe temporaire (défini par l'admin) ou expiré : changement obligatoire. */
+    public function doitChangerMotDePasse(): bool
+    {
+        return $this->must_change_password || $this->motDePasseExpire();
     }
 
     // Relations
