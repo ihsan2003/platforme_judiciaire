@@ -63,6 +63,15 @@
             <form method="POST" action="{{ route('login') }}">
                 @csrf
 
+                @if(session('lock_seconds'))
+                        <div id="lock-box" data-seconds="{{ session('lock_seconds') }}"
+                             style="margin-bottom:1rem;padding:.6rem .8rem;border-radius:8px;background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.25);color:#a93226;font-size:.85rem;display:flex;align-items:center;gap:.5rem">
+                            <i class="bi bi-lock-fill" style="position:static;transform:none;color:inherit"></i>
+                            <span>الحساب مقفل — يمكنك المحاولة بعد :</span>
+                            <strong id="lock-timer" dir="ltr" style="font-variant-numeric:tabular-nums">--:--</strong>
+                        </div>
+                    @endif
+
                 <div class="field">
                     <label for="email">البريد الإلكتروني</label>
 
@@ -82,14 +91,6 @@
                     @error('email')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
-                    @if(session('lock_seconds'))
-                        <div id="lock-box" data-seconds="{{ session('lock_seconds') }}"
-                             style="margin-top:.6rem;padding:.6rem .8rem;border-radius:8px;background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.25);color:#a93226;font-size:.85rem;display:flex;align-items:center;gap:.5rem">
-                            <i class="bi bi-lock-fill" style="position:static;transform:none;color:inherit"></i>
-                            <span>الحساب مقفل — يمكنك المحاولة بعد :</span>
-                            <strong id="lock-timer" dir="ltr" style="font-variant-numeric:tabular-nums">--:--</strong>
-                        </div>
-                    @endif
                 </div>
 
                 <div class="field">
