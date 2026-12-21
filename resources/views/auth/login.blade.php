@@ -82,6 +82,14 @@
                     @error('email')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
+                    @if(session('lock_seconds'))
+                        <div id="lock-box" data-seconds="{{ session('lock_seconds') }}"
+                             style="margin-top:.6rem;padding:.6rem .8rem;border-radius:8px;background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.25);color:#a93226;font-size:.85rem;display:flex;align-items:center;gap:.5rem">
+                            <i class="bi bi-lock-fill" style="position:static;transform:none;color:inherit"></i>
+                            <span>الحساب مقفل — يمكنك المحاولة بعد :</span>
+                            <strong id="lock-timer" dir="ltr" style="font-variant-numeric:tabular-nums">--:--</strong>
+                        </div>
+                    @endif
                 </div>
 
                 <div class="field">
@@ -149,5 +157,26 @@
     })();
 </script>
 
+
+@if(session('lock_seconds'))
+<script>
+(function () {
+    const box = document.getElementById('lock-box'), timer = document.getElementById('lock-timer');
+    const bouton = document.querySelector('.btn-submit');
+    if (!box) return;
+    // Temps restant fourni par le serveur (pas d'écart d'horloge possible)
+    const debut = Date.now();
+    const resteInitial = Math.max(0, parseInt(box.dataset.seconds, 10));
+    function tick() {
+        const reste = Math.max(0, resteInitial - Math.floor((Date.now() - debut) / 1000));
+        timer.textContent = String(Math.floor(reste / 60)).padStart(2, '0') + ':' + String(reste % 60).padStart(2, '0');
+        if (bouton) bouton.disabled = reste > 0;
+        if (reste <= 0) { box.style.display = 'none'; clearInterval(h); }
+    }
+    const h = setInterval(tick, 1000);
+    tick();
+})();
+</script>
+@endif
 </body>
 </html>

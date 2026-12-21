@@ -101,10 +101,14 @@ class LoginRequest extends FormRequest
 
         event(new Lockout($this));
 
-        $minutes = (int) ceil(($finVerrouillage - now()->timestamp) / 60);
+        $reste = max(1, $finVerrouillage - now()->timestamp);
+        $temps = sprintf('%02d:%02d', intdiv($reste, 60), $reste % 60);
+
+        // Permet à la page de connexion d'afficher un compte à rebours en direct
+        session()->flash('lock_seconds', $reste);   // secondes restantes (évite tout décalage d'horloge)
 
         throw ValidationException::withMessages([
-            'email' => "تم قفل الحساب مؤقتاً بسبب تجاوز " . self::MAX_TENTATIVES . " محاولات فاشلة. يرجى المحاولة بعد {$minutes} دقيقة.",
+            'email' => "تم قفل الحساب مؤقتاً بسبب تجاوز " . self::MAX_TENTATIVES . " محاولات فاشلة. الوقت المتبقي لفك القفل : {$temps}",
         ]);
     }
 
