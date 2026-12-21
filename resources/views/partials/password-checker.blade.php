@@ -35,7 +35,7 @@
         <li data-rule="symbol"><i class="bi bi-circle"></i>رمز خاص (! @ # $ …)</li>
         <li data-rule="space"><i class="bi bi-circle"></i>بدون مسافات</li>
         <li data-rule="ident"><i class="bi bi-circle"></i>لا تحتوي على اسمك أو بريدك</li>
-        <li data-rule="interdit"><i class="bi bi-circle"></i>لا تحتوي على « Entraide » أو اسم إقليم</li>
+        <li data-rule="interdit"><i class="bi bi-circle"></i>لا تحتوي على كلمة « Entraide »</li>
         @if(!empty($current))
             <li data-rule="diff"><i class="bi bi-circle"></i>مختلفة عن آخر كلمة مرور</li>
         @endif
@@ -62,7 +62,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const pwd = document.getElementById(@json($pwd));
     const conf = document.getElementById(@json($confirm));
     const cur = @json(!empty($current)) ? document.getElementById(@json($current ?? '')) : null;
-    const provinces = @json(\App\Rules\StrongPassword::provinces());
     const optionnel = @json(!empty($optionnel));
     const email = @json(strtolower((string) ($email ?? '')));
     const nom = @json(mb_strtolower((string) ($nom ?? '')));
@@ -108,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
             symbol: /[^A-Za-z0-9\s]/.test(v),
             space:  v.length > 0 && !/\s/.test(v),
             ident:  v.length > 0 && !(email && vl.includes(email)) && !(local.length >= 3 && vl.includes(local)) && !(nom.trim().length >= 3 && vl.includes(nom.trim())),
-            interdit: v.length > 0 && !vl.includes('entraide') && !provinces.some(p => vl.includes(p)),
+            interdit: v.length > 0 && !vl.includes('entraide'),
             diff:   !cur || (v.length > 0 && v !== cur.value),
         };
     }
